@@ -4864,10 +4864,19 @@
                     Save Links
                   </button>
                 </div>
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.5rem;">
-                  <input type="url" class="form-input" id="sessionRecordGopro_${session.sessionId}" placeholder="GoPro recording link" value="${escapeHtml(session.goproLink || '')}">
-                  <input type="url" class="form-input" id="sessionRecordTascam_${session.sessionId}" placeholder="Tascam recording link" value="${escapeHtml(session.tascamLink || '')}">
-                  <input type="url" class="form-input" id="sessionRecordOwl_${session.sessionId}" placeholder="Meeting Owl recording link" value="${escapeHtml(session.meetingOwlLink || '')}">
+                <div style="display: grid; gap: 0.5rem;">
+                  <div style="display: grid; grid-template-columns: minmax(160px, 200px) 1fr; gap: 0.5rem; align-items: center;">
+                    <span style="font-size: 0.85rem; color: var(--gray-700); font-weight: 500;">GoPro Recording</span>
+                    <input type="url" class="form-input" id="sessionRecordGopro_${session.sessionId}" placeholder="Paste GoPro link" value="${escapeHtml(session.goproLink || '')}">
+                  </div>
+                  <div style="display: grid; grid-template-columns: minmax(160px, 200px) 1fr; gap: 0.5rem; align-items: center;">
+                    <span style="font-size: 0.85rem; color: var(--gray-700); font-weight: 500;">Tascam Recording</span>
+                    <input type="url" class="form-input" id="sessionRecordTascam_${session.sessionId}" placeholder="Paste Tascam link" value="${escapeHtml(session.tascamLink || '')}">
+                  </div>
+                  <div style="display: grid; grid-template-columns: minmax(160px, 200px) 1fr; gap: 0.5rem; align-items: center;">
+                    <span style="font-size: 0.85rem; color: var(--gray-700); font-weight: 500;">Meeting Owl Recording</span>
+                    <input type="url" class="form-input" id="sessionRecordOwl_${session.sessionId}" placeholder="Paste Meeting Owl link" value="${escapeHtml(session.meetingOwlLink || '')}">
+                  </div>
                 </div>
               </div>
             </div>
