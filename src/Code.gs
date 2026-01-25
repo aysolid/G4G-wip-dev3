@@ -154,7 +154,7 @@ function initializeDatabase() {
   // Create StudySessions sheet
   createSheetIfNotExists(ss, 'StudySessions', [
     'sessionId', 'rolloutId', 'sessionNumber', 'sessionDate', 'sessionName',
-    'status', 'createdAt', 'createdBy'
+    'status', 'createdAt', 'createdBy', 'goproLink', 'tascamLink', 'meetingOwlLink'
   ]);
   const sessionsSheet = ss.getSheetByName('StudySessions');
   if (sessionsSheet) {
@@ -1064,8 +1064,8 @@ function getSessionsByRollout(token, rolloutId) {
       return { success: false, message: 'StudySessions sheet not found. Please run initializeDatabase() from the Apps Script editor to create required sheets.' };
     }
 
-    const data = sessionsSheet.getDataRange().getValues();
-    const headers = data[0];
+    const headers = ensureStudySessionColumns(sessionsSheet);
+    const data = sessionsSheet.getRange(1, 1, sessionsSheet.getLastRow(), headers.length).getValues();
     const sessions = [];
 
     for (let i = 1; i < data.length; i++) {
@@ -1078,7 +1078,10 @@ function getSessionsByRollout(token, rolloutId) {
           sessionName: data[i][headers.indexOf('sessionName')],
           status: data[i][headers.indexOf('status')],
           createdAt: data[i][headers.indexOf('createdAt')],
-          createdBy: data[i][headers.indexOf('createdBy')]
+          createdBy: data[i][headers.indexOf('createdBy')],
+          goproLink: data[i][headers.indexOf('goproLink')],
+          tascamLink: data[i][headers.indexOf('tascamLink')],
+          meetingOwlLink: data[i][headers.indexOf('meetingOwlLink')]
         });
       }
     }
@@ -1105,24 +1108,44 @@ function createSession(token, sessionData) {
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sessionsSheet = ss.getSheetByName('StudySessions');
-  const headers = sessionsSheet.getRange(1, 1, 1, sessionsSheet.getLastColumn()).getValues()[0];
+  const headers = ensureStudySessionColumns(sessionsSheet);
   const sessionDateCol = headers.indexOf('sessionDate') + 1;
 
   const sessionId = generateUUID();
   const timestamp = new Date().toISOString();
   const sessionDateText = normalizeSessionDateValue(sessionData.sessionDate);
 
+  const row = headers.map(header => {
+    switch (header) {
+      case 'sessionId':
+        return sessionId;
+      case 'rolloutId':
+        return sessionData.rolloutId;
+      case 'sessionNumber':
+        return sessionData.sessionNumber;
+      case 'sessionDate':
+        return sessionDateText;
+      case 'sessionName':
+        return sessionData.sessionName || '';
+      case 'status':
+        return 'scheduled';
+      case 'createdAt':
+        return timestamp;
+      case 'createdBy':
+        return currentUser.userId;
+      case 'goproLink':
+        return sessionData.goproLink || '';
+      case 'tascamLink':
+        return sessionData.tascamLink || '';
+      case 'meetingOwlLink':
+        return sessionData.meetingOwlLink || '';
+      default:
+        return '';
+    }
+  });
+
   const nextRow = sessionsSheet.getLastRow() + 1;
-  sessionsSheet.getRange(nextRow, 1, 1, headers.length).setValues([[
-    sessionId,
-    sessionData.rolloutId,
-    sessionData.sessionNumber,
-    sessionDateText,
-    sessionData.sessionName || '',
-    'scheduled',
-    timestamp,
-    currentUser.userId
-  ]]);
+  sessionsSheet.getRange(nextRow, 1, 1, headers.length).setValues([row]);
   if (sessionDateCol > 0) {
     setPlainTextCell(sessionsSheet, nextRow, sessionDateCol, sessionDateText);
   }
@@ -1144,7 +1167,7 @@ function batchCreateSessions(token, rolloutId, sessionsData) {
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sessionsSheet = ss.getSheetByName('StudySessions');
-  const headers = sessionsSheet.getRange(1, 1, 1, sessionsSheet.getLastColumn()).getValues()[0];
+  const headers = ensureStudySessionColumns(sessionsSheet);
   const sessionDateCol = headers.indexOf('sessionDate') + 1;
   const timestamp = new Date().toISOString();
   const createdSessions = [];
@@ -1157,16 +1180,34 @@ function batchCreateSessions(token, rolloutId, sessionsData) {
       sessionId: sessionId,
       sessionNumber: sessionData.sessionNumber
     });
-    return [
-      sessionId,
-      rolloutId,
-      sessionData.sessionNumber,
-      sessionDateText,
-      sessionData.sessionName || '',
-      'scheduled',
-      timestamp,
-      currentUser.userId
-    ];
+    return headers.map(header => {
+      switch (header) {
+        case 'sessionId':
+          return sessionId;
+        case 'rolloutId':
+          return rolloutId;
+        case 'sessionNumber':
+          return sessionData.sessionNumber;
+        case 'sessionDate':
+          return sessionDateText;
+        case 'sessionName':
+          return sessionData.sessionName || '';
+        case 'status':
+          return 'scheduled';
+        case 'createdAt':
+          return timestamp;
+        case 'createdBy':
+          return currentUser.userId;
+        case 'goproLink':
+          return sessionData.goproLink || '';
+        case 'tascamLink':
+          return sessionData.tascamLink || '';
+        case 'meetingOwlLink':
+          return sessionData.meetingOwlLink || '';
+        default:
+          return '';
+      }
+    });
   });
 
   if (rows.length > 0) {
@@ -1199,8 +1240,8 @@ function updateSession(token, sessionId, sessionData) {
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sessionsSheet = ss.getSheetByName('StudySessions');
-  const data = sessionsSheet.getDataRange().getValues();
-  const headers = data[0];
+  const headers = ensureStudySessionColumns(sessionsSheet);
+  const data = sessionsSheet.getRange(1, 1, sessionsSheet.getLastRow(), headers.length).getValues();
 
   for (let i = 1; i < data.length; i++) {
     if (data[i][headers.indexOf('sessionId')] === sessionId) {
@@ -1219,6 +1260,15 @@ function updateSession(token, sessionId, sessionData) {
       if (sessionData.status) {
         sessionsSheet.getRange(i + 1, headers.indexOf('status') + 1).setValue(sessionData.status);
       }
+      if (sessionData.goproLink !== undefined) {
+        sessionsSheet.getRange(i + 1, headers.indexOf('goproLink') + 1).setValue(sessionData.goproLink);
+      }
+      if (sessionData.tascamLink !== undefined) {
+        sessionsSheet.getRange(i + 1, headers.indexOf('tascamLink') + 1).setValue(sessionData.tascamLink);
+      }
+      if (sessionData.meetingOwlLink !== undefined) {
+        sessionsSheet.getRange(i + 1, headers.indexOf('meetingOwlLink') + 1).setValue(sessionData.meetingOwlLink);
+      }
 
       logActivity(currentUser.userId, currentUser.fullName, 'UPDATE_SESSION', 'session', sessionId,
         'Updated session');
@@ -1228,6 +1278,39 @@ function updateSession(token, sessionId, sessionData) {
   }
 
   return { success: false, message: 'Session not found' };
+}
+
+function updateSessionRecordings(token, sessionId, recordings) {
+  const currentUser = validateSession(token);
+  if (!currentUser || (currentUser.role !== 'admin' && currentUser.role !== 'facilitator')) {
+    return { success: false, message: 'Unauthorized' };
+  }
+
+  const goproLink = (recordings && recordings.goproLink ? String(recordings.goproLink).trim() : '');
+  const tascamLink = (recordings && recordings.tascamLink ? String(recordings.tascamLink).trim() : '');
+  const meetingOwlLink = (recordings && recordings.meetingOwlLink ? String(recordings.meetingOwlLink).trim() : '');
+
+  if (!isValidRecordingLink(goproLink) || !isValidRecordingLink(tascamLink) || !isValidRecordingLink(meetingOwlLink)) {
+    return { success: false, message: 'Please enter valid links (must start with http:// or https://).' };
+  }
+
+  const result = updateSession(token, sessionId, {
+    goproLink: goproLink,
+    tascamLink: tascamLink,
+    meetingOwlLink: meetingOwlLink
+  });
+
+  if (result.success) {
+    logActivity(currentUser.userId, currentUser.fullName, 'UPDATE_SESSION_RECORDINGS', 'session', sessionId,
+      'Updated session recording links');
+  }
+
+  return result;
+}
+
+function isValidRecordingLink(value) {
+  if (!value) return true;
+  return /^https?:\/\//i.test(value);
 }
 
 /**
@@ -1714,6 +1797,30 @@ function ensureChecklistColumns(checklistSheet) {
 
   if (updated) {
     checklistSheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+  }
+
+  return headers;
+}
+
+function ensureStudySessionColumns(sessionsSheet) {
+  const requiredHeaders = [
+    'sessionId', 'rolloutId', 'sessionNumber', 'sessionDate', 'sessionName',
+    'status', 'createdAt', 'createdBy', 'goproLink', 'tascamLink', 'meetingOwlLink'
+  ];
+
+  const headerRange = sessionsSheet.getRange(1, 1, 1, sessionsSheet.getLastColumn() || 1);
+  const headers = headerRange.getValues()[0].filter(Boolean);
+  let updated = false;
+
+  requiredHeaders.forEach(header => {
+    if (headers.indexOf(header) === -1) {
+      headers.push(header);
+      updated = true;
+    }
+  });
+
+  if (updated) {
+    sessionsSheet.getRange(1, 1, 1, headers.length).setValues([headers]);
   }
 
   return headers;
