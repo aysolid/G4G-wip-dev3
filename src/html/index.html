@@ -1,0 +1,1510 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>G4G Research Operations</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+  <style>
+    /* ============================================
+       CSS VARIABLES & RESET
+       ============================================ */
+    :root {
+      --primary-color: #2563eb;
+      --primary-dark: #1d4ed8;
+      --primary-light: #3b82f6;
+      --secondary-color: #7c3aed;
+      --success-color: #10b981;
+      --warning-color: #f59e0b;
+      --danger-color: #ef4444;
+      --info-color: #06b6d4;
+
+      --gray-50: #f9fafb;
+      --gray-100: #f3f4f6;
+      --gray-200: #e5e7eb;
+      --gray-300: #d1d5db;
+      --gray-400: #9ca3af;
+      --gray-500: #6b7280;
+      --gray-600: #4b5563;
+      --gray-700: #374151;
+      --gray-800: #1f2937;
+      --gray-900: #111827;
+
+      --uga-color: #ba0c2f;
+      --missouri-color: #f1b82d;
+
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      --shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+      --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+      --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+
+      --border-radius: 8px;
+      --border-radius-lg: 12px;
+      --transition: all 0.2s ease;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--gray-50);
+      color: var(--gray-800);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    /* ============================================
+       HEADER & NAVIGATION
+       ============================================ */
+    .header {
+      background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+      color: white;
+      padding: 0;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .header-content {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 1rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-icon {
+      width: 48px;
+      height: 48px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: var(--border-radius);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+    }
+
+    .logo-text h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+
+    .logo-text span {
+      font-size: 0.75rem;
+      opacity: 0.9;
+      font-weight: 400;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 20px;
+      border: none;
+      border-radius: var(--border-radius);
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: var(--transition);
+      text-decoration: none;
+    }
+
+    .btn-primary {
+      background: white;
+      color: var(--primary-color);
+    }
+
+    .btn-primary:hover {
+      background: var(--gray-100);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.15);
+      color: white;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    /* ============================================
+       MAIN CONTENT
+       ============================================ */
+    .main-content {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 2rem;
+    }
+
+    /* Snapshot */
+    .snapshot {
+      background: white;
+      border-radius: var(--border-radius-lg);
+      padding: 2rem;
+      margin-bottom: 2rem;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--gray-200);
+    }
+
+    .snapshot-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .snapshot-title h2 {
+      font-size: 1.75rem;
+      color: var(--gray-900);
+    }
+
+    .snapshot-title p {
+      color: var(--gray-600);
+      font-size: 0.95rem;
+      max-width: 720px;
+    }
+
+    .snapshot-filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      align-items: center;
+      padding: 1rem;
+      background: var(--gray-50);
+      border-radius: var(--border-radius);
+      border: 1px solid var(--gray-200);
+    }
+
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .filter-group label {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--gray-600);
+    }
+
+    .filter-group select {
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--gray-300);
+      border-radius: var(--border-radius);
+      font-size: 0.875rem;
+      background: white;
+    }
+
+    .snapshot-context {
+      font-weight: 600;
+      color: var(--gray-800);
+      margin-bottom: 0.5rem;
+    }
+
+    .snapshot-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      font-size: 0.75rem;
+      color: var(--gray-500);
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+    }
+
+    .stat-card {
+      background: white;
+      border-radius: var(--border-radius-lg);
+      padding: 1.5rem;
+      box-shadow: var(--shadow);
+      transition: var(--transition);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stat-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+    }
+
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+    }
+
+    .stat-card.primary::before { background: var(--primary-color); }
+    .stat-card.success::before { background: var(--success-color); }
+    .stat-card.warning::before { background: var(--warning-color); }
+    .stat-card.info::before { background: var(--info-color); }
+    .stat-card.uga::before { background: var(--uga-color); }
+    .stat-card.missouri::before { background: var(--missouri-color); }
+
+    .stat-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 1rem;
+    }
+
+    .stat-card-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: var(--border-radius);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+    }
+
+    .stat-card.primary .stat-card-icon { background: rgba(37, 99, 235, 0.1); color: var(--primary-color); }
+    .stat-card.success .stat-card-icon { background: rgba(16, 185, 129, 0.1); color: var(--success-color); }
+    .stat-card.warning .stat-card-icon { background: rgba(245, 158, 11, 0.1); color: var(--warning-color); }
+    .stat-card.info .stat-card-icon { background: rgba(6, 182, 212, 0.1); color: var(--info-color); }
+    .stat-card.uga .stat-card-icon { background: rgba(186, 12, 47, 0.1); color: var(--uga-color); }
+    .stat-card.missouri .stat-card-icon { background: rgba(241, 184, 45, 0.1); color: var(--missouri-color); }
+
+    .stat-value {
+      font-size: 2.5rem;
+      font-weight: 700;
+      color: var(--gray-900);
+      line-height: 1;
+    }
+
+    .stat-label {
+      font-size: 0.875rem;
+      color: var(--gray-500);
+      margin-top: 0.25rem;
+    }
+
+    .stat-trend {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.75rem;
+      margin-top: 0.5rem;
+    }
+
+    .stat-trend.up { color: var(--success-color); }
+    .stat-trend.down { color: var(--danger-color); }
+
+    /* Section Layout */
+    .section {
+      margin-bottom: 2rem;
+    }
+
+    .section-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 2rem;
+    }
+
+    .section-grid.equal {
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    }
+
+    @media (max-width: 1024px) {
+      .section-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .section-header h3 {
+      font-size: 1.25rem;
+      color: var(--gray-900);
+    }
+
+    .section-actions {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--gray-300);
+      color: var(--gray-700);
+      padding: 6px 12px;
+      border-radius: var(--border-radius);
+      font-size: 0.8rem;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-outline:hover {
+      border-color: var(--primary-color);
+      color: var(--primary-color);
+    }
+
+    /* Card Component */
+    .card {
+      background: white;
+      border-radius: var(--border-radius-lg);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 1.25rem 1.5rem;
+      border-bottom: 1px solid var(--gray-200);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .card-title {
+      font-size: 1.125rem;
+      font-weight: 600;
+      color: var(--gray-900);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-title .material-icons {
+      font-size: 20px;
+      color: var(--primary-color);
+    }
+
+    .card-body {
+      padding: 1.5rem;
+    }
+
+    .card-subtitle {
+      font-size: 0.75rem;
+      color: var(--gray-500);
+      margin-top: 0.25rem;
+    }
+
+    /* Progress Bars */
+    .progress-list {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .progress-item {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .progress-label {
+      font-size: 0.875rem;
+      color: var(--gray-700);
+      font-weight: 500;
+    }
+
+    .progress-value {
+      font-size: 0.875rem;
+      color: var(--gray-500);
+    }
+
+    .progress-bar {
+      height: 8px;
+      background: var(--gray-200);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.5s ease;
+    }
+
+    .progress-fill.primary { background: var(--primary-color); }
+    .progress-fill.success { background: var(--success-color); }
+    .progress-fill.warning { background: var(--warning-color); }
+    .progress-fill.info { background: var(--info-color); }
+
+    /* Attendance Insights */
+    .insights-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 1.5rem;
+    }
+
+    @media (max-width: 1024px) {
+      .insights-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .trend-list {
+      display: grid;
+      gap: 0.75rem;
+    }
+
+    .trend-row {
+      display: grid;
+      grid-template-columns: 140px 1fr 80px;
+      gap: 1rem;
+      align-items: center;
+    }
+
+    .trend-label {
+      font-size: 0.85rem;
+      color: var(--gray-700);
+      font-weight: 500;
+    }
+
+    .trend-bar {
+      height: 10px;
+      background: var(--gray-200);
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+    }
+
+    .trend-bar span {
+      display: block;
+      height: 100%;
+    }
+
+    .trend-present {
+      background: var(--success-color);
+    }
+
+    .trend-absent {
+      background: var(--warning-color);
+    }
+
+    .trend-rate {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--gray-700);
+      text-align: right;
+    }
+
+    .band-list {
+      display: grid;
+      gap: 0.75rem;
+    }
+
+    .band-row {
+      display: grid;
+      grid-template-columns: 120px 1fr 60px;
+      gap: 0.75rem;
+      align-items: center;
+    }
+
+    .band-bar {
+      height: 8px;
+      background: var(--gray-200);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .band-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    .band-fill.high { background: var(--success-color); }
+    .band-fill.mid { background: var(--warning-color); }
+    .band-fill.low { background: var(--danger-color); }
+
+    /* Protocol Overview */
+    .protocol-summary {
+      display: grid;
+      gap: 1rem;
+    }
+
+    .protocol-metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 1rem;
+    }
+
+    .metric-tile {
+      padding: 1rem;
+      background: var(--gray-50);
+      border-radius: var(--border-radius);
+      border: 1px solid var(--gray-200);
+    }
+
+    .metric-tile h4 {
+      font-size: 1.1rem;
+      margin-bottom: 0.25rem;
+    }
+
+    .metric-tile span {
+      font-size: 0.75rem;
+      color: var(--gray-500);
+    }
+
+    .protocol-progress {
+      margin-top: 1.25rem;
+      border-top: 1px solid var(--gray-200);
+      padding-top: 1rem;
+    }
+
+    .protocol-progress h4 {
+      font-size: 0.95rem;
+      margin-bottom: 0.75rem;
+      color: var(--gray-800);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .protocol-list {
+      max-height: 280px;
+      overflow-y: auto;
+      display: grid;
+      gap: 0.5rem;
+    }
+
+    .protocol-item {
+      display: grid;
+      grid-template-columns: 32px 1fr auto auto;
+      gap: 0.75rem;
+      align-items: center;
+      padding: 0.65rem;
+      border-radius: var(--border-radius);
+      background: var(--gray-50);
+      border: 1px solid var(--gray-200);
+    }
+
+    .protocol-item .badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      background: white;
+      border: 1px solid var(--gray-200);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--gray-600);
+    }
+
+    .protocol-item .name {
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--gray-700);
+    }
+
+    .protocol-item .stat {
+      font-size: 0.7rem;
+      color: var(--gray-500);
+      background: white;
+      border: 1px solid var(--gray-200);
+      padding: 3px 8px;
+      border-radius: 999px;
+      text-align: center;
+      min-width: 58px;
+    }
+
+    /* Needs Attention */
+    .attention-list {
+      display: grid;
+      gap: 0.75rem;
+    }
+
+    .attention-item {
+      display: flex;
+      gap: 0.75rem;
+      align-items: flex-start;
+      padding: 0.75rem;
+      background: var(--gray-50);
+      border-radius: var(--border-radius);
+      border: 1px solid var(--gray-200);
+    }
+
+    .attention-badge {
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+
+    .attention-badge.critical { background: rgba(239, 68, 68, 0.15); color: var(--danger-color); }
+    .attention-badge.warning { background: rgba(245, 158, 11, 0.15); color: var(--warning-color); }
+    .attention-badge.info { background: rgba(6, 182, 212, 0.15); color: var(--info-color); }
+    .attention-badge.neutral { background: var(--gray-200); color: var(--gray-600); }
+
+    /* Comparison Table */
+    .comparison-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    .comparison-table th,
+    .comparison-table td {
+      text-align: left;
+      padding: 0.75rem 0.5rem;
+      border-bottom: 1px solid var(--gray-200);
+    }
+
+    .comparison-table th {
+      color: var(--gray-500);
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: 0.7rem;
+      letter-spacing: 0.04em;
+    }
+
+    /* Status Pill */
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .status-pill.success { background: rgba(16, 185, 129, 0.15); color: var(--success-color); }
+    .status-pill.warning { background: rgba(245, 158, 11, 0.15); color: var(--warning-color); }
+    .status-pill.danger { background: rgba(239, 68, 68, 0.15); color: var(--danger-color); }
+    .status-pill.neutral { background: var(--gray-200); color: var(--gray-600); }
+
+    /* Quick Links */
+    .quick-links {
+      display: grid;
+      gap: 0.75rem;
+    }
+
+    .quick-link {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 1rem;
+      background: var(--gray-50);
+      border-radius: var(--border-radius);
+      text-decoration: none;
+      color: var(--gray-700);
+      transition: var(--transition);
+      border: 1px solid transparent;
+    }
+
+    .quick-link:hover {
+      background: white;
+      border-color: var(--primary-color);
+      color: var(--primary-color);
+    }
+
+    .quick-link .material-icons {
+      font-size: 20px;
+    }
+
+    .quick-link-text {
+      flex: 1;
+    }
+
+    .quick-link-title {
+      font-weight: 500;
+      font-size: 0.9rem;
+    }
+
+    .quick-link-desc {
+      font-size: 0.75rem;
+      color: var(--gray-500);
+    }
+
+    /* Footer */
+    .footer {
+      text-align: center;
+      padding: 2rem;
+      color: var(--gray-500);
+      font-size: 0.875rem;
+    }
+
+    /* Loading State */
+    .loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem;
+    }
+
+    .spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid var(--gray-200);
+      border-top-color: var(--primary-color);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .header-content {
+        padding: 1rem;
+        flex-direction: column;
+        gap: 1rem;
+      }
+
+      .main-content {
+        padding: 1rem;
+      }
+
+      .snapshot {
+        padding: 1.5rem;
+      }
+
+      .snapshot-title h2 {
+        font-size: 1.4rem;
+      }
+
+      .kpi-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .stat-value {
+        font-size: 1.75rem;
+      }
+
+      .trend-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .header-actions {
+        flex-direction: column;
+        width: 100%;
+      }
+
+      .btn {
+        width: 100%;
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Header -->
+  <header class="header">
+    <div class="header-content">
+      <div class="logo">
+        <div class="logo-icon">
+          <span class="material-icons">videogame_asset</span>
+        </div>
+        <div class="logo-text">
+          <h1>Gaming4Good</h1>
+          <span>Research Operations Dashboard</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn btn-secondary" id="aboutStudyButton">
+          <span class="material-icons">info</span>
+          About Study
+        </button>
+        <a href="<?= ScriptApp.getService().getUrl() ?>?page=login" class="btn btn-primary">
+          <span class="material-icons">login</span>
+          Staff Login
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <!-- Study Snapshot -->
+    <section class="snapshot" id="studySnapshot">
+      <div class="snapshot-header">
+        <div class="snapshot-title">
+          <h2>Study Snapshot</h2>
+          <p>Research-grade view of study health, enrollment, and protocol completion across active sites.</p>
+        </div>
+      </div>
+      <div class="snapshot-filters">
+        <div class="filter-group">
+          <label for="publicSiteFilter">Site</label>
+          <select id="publicSiteFilter" onchange="handlePublicSiteFilterChange()">
+            <option value="All">All Sites</option>
+            <option value="UGA">UGA</option>
+            <option value="Missouri">Missouri</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="publicRolloutFilter">Study Cohort</label>
+          <select id="publicRolloutFilter" onchange="handlePublicRolloutFilterChange()">
+            <option value="All">All Study Cohorts</option>
+          </select>
+        </div>
+      </div>
+      <div class="snapshot-context" id="snapshotContext">Loading snapshot context...</div>
+      <div class="snapshot-meta" id="snapshotMeta"></div>
+    </section>
+
+    <!-- Key Health Metrics -->
+    <section class="kpi-grid" id="kpiGrid">
+      <div class="loading">
+        <div class="spinner"></div>
+      </div>
+    </section>
+
+    <!-- Attendance Insights -->
+    <section class="section">
+      <div class="section-header">
+        <h3>Attendance Insights</h3>
+        <div class="section-actions">
+          <a class="btn-outline" href="<?= ScriptApp.getService().getUrl() ?>?page=login">
+            <span class="material-icons" style="font-size: 16px;">event_available</span>
+            View Attendance Reports
+          </a>
+        </div>
+      </div>
+      <div class="insights-grid">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">
+                <span class="material-icons">timeline</span>
+                Session Attendance Trend
+              </div>
+              <div class="card-subtitle">Attendance by session (present vs absent/unmarked)</div>
+            </div>
+          </div>
+          <div class="card-body" id="attendanceTrend">
+            <div class="loading"><div class="spinner"></div></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">
+                <span class="material-icons">stacked_bar_chart</span>
+                Attendance Distribution
+              </div>
+              <div class="card-subtitle">Participant attendance bands</div>
+            </div>
+          </div>
+          <div class="card-body" id="attendanceDistribution">
+            <div class="loading"><div class="spinner"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Protocol Overview & Needs Attention -->
+    <section class="section-grid equal">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">
+              <span class="material-icons">fact_check</span>
+              Protocol Overview
+            </div>
+            <div class="card-subtitle">Completion summary and checklist progress</div>
+          </div>
+          <a class="btn-outline" href="<?= ScriptApp.getService().getUrl() ?>?page=login">
+            <span class="material-icons" style="font-size: 16px;">arrow_forward</span>
+            View Protocol Details
+          </a>
+        </div>
+        <div class="card-body">
+          <div class="protocol-summary" id="protocolSummary">
+            <div class="loading"><div class="spinner"></div></div>
+          </div>
+          <div class="protocol-progress">
+            <h4>
+              <span class="material-icons" style="font-size: 18px; color: var(--primary-color);">playlist_add_check</span>
+              Protocol Checklist Progress
+            </h4>
+            <div class="protocol-list" id="protocolChecklist"></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">
+              <span class="material-icons">notification_important</span>
+              Needs Attention
+            </div>
+            <div class="card-subtitle">Actionable alerts for the research team</div>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="attention-list" id="needsAttention">
+            <div class="loading"><div class="spinner"></div></div>
+          </div>
+          <div class="card-body" id="attendanceDistribution">
+            <div class="loading"><div class="spinner"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Comparison & Actions -->
+    <section class="section-grid">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">
+              <span class="material-icons">compare</span>
+              <span id="comparisonTitle">Comparison</span>
+            </div>
+            <div class="card-subtitle">Site or cohort comparison based on filters</div>
+          </div>
+        </div>
+        <div class="card-body" id="comparisonPanel">
+          <div class="loading"><div class="spinner"></div></div>
+        </div>
+      </div>
+      <div>
+        <div class="card" style="margin-bottom: 2rem;">
+          <div class="card-header">
+            <h3 class="card-title">
+              <span class="material-icons">flash_on</span>
+              Quick Actions
+            </h3>
+          </div>
+          <div class="card-body">
+            <div class="quick-links">
+              <a href="<?= ScriptApp.getService().getUrl() ?>?page=login" class="quick-link">
+                <span class="material-icons">person_add</span>
+                <div class="quick-link-text">
+                  <div class="quick-link-title">Enroll a Participant</div>
+                  <div class="quick-link-desc">Add a new participant to the study</div>
+                </div>
+              </a>
+              <a href="<?= ScriptApp.getService().getUrl() ?>?page=login" class="quick-link">
+                <span class="material-icons">how_to_reg</span>
+                <div class="quick-link-text">
+                  <div class="quick-link-title">Mark Attendance</div>
+                  <div class="quick-link-desc">Update attendance for upcoming sessions</div>
+                </div>
+              </a>
+              <a href="<?= ScriptApp.getService().getUrl() ?>?page=login" class="quick-link">
+                <span class="material-icons">task</span>
+                <div class="quick-link-text">
+                  <div class="quick-link-title">Update Protocol Checklist</div>
+                  <div class="quick-link-desc">Record completed instruments and notes</div>
+                </div>
+              </a>
+              <a href="<?= ScriptApp.getService().getUrl() ?>?page=login" class="quick-link">
+                <span class="material-icons">assessment</span>
+                <div class="quick-link-text">
+                  <div class="quick-link-title">Data Exports & Reports</div>
+                  <div class="quick-link-desc">Access analytics, CSV, and reporting tools</div>
+                </div>
+              </a>
+              <a href="<?= ScriptApp.getService().getUrl() ?>?page=login" class="quick-link">
+                <span class="material-icons">groups</span>
+                <div class="quick-link-text">
+                  <div class="quick-link-title">Manage Study Cohorts</div>
+                  <div class="quick-link-desc">Set up cohort schedules and rosters</div>
+                </div>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="about">
+          <div class="card-header">
+            <h3 class="card-title">
+              <span class="material-icons">school</span>
+              About the Study
+            </h3>
+          </div>
+          <div class="card-body">
+            <p style="font-size: 0.85rem; color: var(--gray-600); margin-bottom: 1rem;">
+              Gaming4Good (G4G) is a multi-site research initiative advancing neurodiverse learning through game design.
+            </p>
+            <div id="aboutSummary" class="progress-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <p>Gaming4Good Research Operations &copy; 2025 | University of Georgia & University of Missouri</p>
+  </footer>
+
+  <script>
+    // ============================================
+    // GLOBAL STATE
+    // ============================================
+    const WEB_APP_URL = '<?= ScriptApp.getService().getUrl() ?>';
+    let logoutRefreshTimer = null;
+    let currentPublicSiteFilter = 'All';
+    let currentPublicRolloutFilter = 'All';
+
+    // ============================================
+    // INITIALIZATION
+    // ============================================
+    document.addEventListener('DOMContentLoaded', function() {
+      setupLogoutRefreshWatcher();
+
+      const aboutStudyButton = document.getElementById('aboutStudyButton');
+      if (aboutStudyButton) {
+        aboutStudyButton.addEventListener('click', function() {
+          window.open('https://coe.uga.edu/research/labs/gaming-4-good/', '_blank');
+          window.open('https://cehd.missouri.edu/information-science-learning-technologies/gaming-for-good/', '_blank');
+        });
+      }
+
+      loadPublicRollouts(currentPublicSiteFilter);
+      loadLandingSnapshot();
+    });
+
+    function setupLogoutRefreshWatcher() {
+      const storedLogoutAt = localStorage.getItem('g4g_logout_at');
+      if (storedLogoutAt) {
+        scheduleLogoutRefresh(parseInt(storedLogoutAt, 10));
+      }
+
+      window.addEventListener('storage', function(event) {
+        if (event.key === 'g4g_logout_at' && event.newValue) {
+          scheduleLogoutRefresh(parseInt(event.newValue, 10));
+        }
+      });
+    }
+
+    function scheduleLogoutRefresh(logoutAt) {
+      if (!logoutAt || Number.isNaN(logoutAt)) return;
+      if (logoutRefreshTimer) return;
+      const elapsed = Date.now() - logoutAt;
+      const delay = Math.max(0, 5000 - elapsed);
+      logoutRefreshTimer = setTimeout(function() {
+        localStorage.removeItem('g4g_logout_at');
+        window.location.href = WEB_APP_URL;
+      }, delay);
+    }
+
+    // ============================================
+    // FILTER HANDLERS
+    // ============================================
+    function handlePublicSiteFilterChange() {
+      currentPublicSiteFilter = document.getElementById('publicSiteFilter').value;
+      currentPublicRolloutFilter = 'All'; // Reset cohort filter when site changes
+      loadPublicRollouts(currentPublicSiteFilter);
+      loadLandingSnapshot();
+    }
+
+    function handlePublicRolloutFilterChange() {
+      currentPublicRolloutFilter = document.getElementById('publicRolloutFilter').value;
+      loadLandingSnapshot();
+    }
+
+    function loadPublicRollouts(siteFilter) {
+      google.script.run
+        .withSuccessHandler(function(result) {
+          const rolloutSelect = document.getElementById('publicRolloutFilter');
+          if (!rolloutSelect) return;
+
+          // Clear existing options
+          rolloutSelect.innerHTML = '<option value="All">All Study Cohorts</option>';
+
+          if (result.success && result.cohorts && result.cohorts.length > 0) {
+            result.cohorts.forEach(function(cohort) {
+              const option = document.createElement('option');
+              option.value = cohort.rolloutId;
+              option.textContent = cohort.schoolName + ' (' + cohort.period + ' ' + cohort.year + ')';
+              if (siteFilter === 'All') {
+                option.textContent += ' - ' + cohort.site;
+              }
+              rolloutSelect.appendChild(option);
+            });
+          }
+        })
+        .withFailureHandler(function(error) {
+          console.error('Error loading cohorts:', error);
+        })
+        .getPublicRollouts(siteFilter);
+    }
+
+    // ============================================
+    // LOAD LANDING SNAPSHOT
+    // ============================================
+    function loadLandingSnapshot() {
+      document.getElementById('kpiGrid').innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+      document.getElementById('attendanceTrend').innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+      document.getElementById('attendanceDistribution').innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+      document.getElementById('protocolSummary').innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+      document.getElementById('needsAttention').innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+      document.getElementById('comparisonPanel').innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+
+      google.script.run
+        .withSuccessHandler(renderLandingSnapshot)
+        .withFailureHandler(handleError)
+        .getPublicLandingSnapshot(currentPublicSiteFilter, currentPublicRolloutFilter);
+    }
+
+    function renderLandingSnapshot(result) {
+      if (!result || !result.success) {
+        handleError(result && result.message ? result.message : 'Unable to load snapshot.');
+        return;
+      }
+
+      const snapshot = result.snapshot;
+      const metaDate = snapshot.meta && snapshot.meta.generatedAt
+        ? new Date(snapshot.meta.generatedAt).toLocaleString()
+        : new Date().toLocaleString();
+
+      document.getElementById('snapshotContext').textContent = snapshot.contextLine || 'Showing data for selected filters';
+      document.getElementById('snapshotMeta').innerHTML = `
+        <span>Last updated: ${metaDate}</span>
+        <span>Export ready: ${snapshot.meta && snapshot.meta.exportReady ? 'Yes' : 'No'}</span>
+      `;
+
+      renderKpis(snapshot.kpis, snapshot.attendance);
+      renderAttendanceTrend(snapshot.attendance);
+      renderAttendanceDistribution(snapshot.attendance);
+      renderProtocolSummary(snapshot.protocol);
+      renderNeedsAttention(snapshot.attention);
+      renderComparison(snapshot.comparison);
+      renderAboutSummary(snapshot.about);
+    }
+
+    function renderKpis(kpis, attendance) {
+      const statusTone = attendance.participationStatus.tone || 'neutral';
+      const statsHtml = `
+        <div class="stat-card ${statusTone}">
+          <div class="stat-card-header">
+            <div class="stat-card-icon">
+              <span class="material-icons">monitor_heart</span>
+            </div>
+          </div>
+          <div class="stat-value">${attendance.participationStatus.label}</div>
+          <div class="stat-label">Participation Health</div>
+          <div class="stat-trend ${statusTone}">
+            ${attendance.participationStatus.subtitle}
+          </div>
+        </div>
+        <div class="stat-card info">
+          <div class="stat-card-header">
+            <div class="stat-card-icon">
+              <span class="material-icons">percent</span>
+            </div>
+          </div>
+          <div class="stat-value">${kpis.averageAttendance || 0}%</div>
+          <div class="stat-label">Average Attendance Rate</div>
+          <div class="stat-trend">Across enrolled participants</div>
+        </div>
+        <div class="stat-card warning">
+          <div class="stat-card-header">
+            <div class="stat-card-icon">
+              <span class="material-icons">priority_high</span>
+            </div>
+          </div>
+          <div class="stat-value">${kpis.atRiskParticipants || 0}</div>
+          <div class="stat-label">At-Risk Participants</div>
+          <div class="stat-trend">Below 70% attendance</div>
+        </div>
+        <div class="stat-card success">
+          <div class="stat-card-header">
+            <div class="stat-card-icon">
+              <span class="material-icons">check_circle</span>
+            </div>
+          </div>
+          <div class="stat-value">${kpis.protocolCompletionRate || 0}%</div>
+          <div class="stat-label">Protocol Completion Rate</div>
+          <div class="stat-trend">Across required items</div>
+        </div>
+        <div class="stat-card primary">
+          <div class="stat-card-header">
+            <div class="stat-card-icon">
+              <span class="material-icons">event</span>
+            </div>
+          </div>
+          <div class="stat-value">${kpis.sessionsCompleted || 0} / ${kpis.totalSessions || 0}</div>
+          <div class="stat-label">Sessions Progress</div>
+          <div class="stat-trend">Current cohort schedule</div>
+        </div>
+        <div class="stat-card info">
+          <div class="stat-card-header">
+            <div class="stat-card-icon">
+              <span class="material-icons">groups</span>
+            </div>
+          </div>
+          <div class="stat-value">${kpis.totalEnrolled || 0}</div>
+          <div class="stat-label">Total Enrolled Participants</div>
+          <div class="stat-trend">Currently enrolled</div>
+        </div>
+      `;
+
+      document.getElementById('kpiGrid').innerHTML = statsHtml;
+    }
+
+    function renderAttendanceTrend(attendance) {
+      if (!attendance.trendAvailable) {
+        document.getElementById('attendanceTrend').innerHTML =
+          '<p style="color: var(--gray-500); text-align: center;">Select a Study Cohort to view session attendance trends.</p>';
+        return;
+      }
+
+      if (!attendance.trend || attendance.trend.length === 0) {
+        document.getElementById('attendanceTrend').innerHTML =
+          '<p style="color: var(--gray-500); text-align: center;">No attendance data available yet.</p>';
+        return;
+      }
+
+      const trendRows = attendance.trend.map(session => {
+        const total = session.present + session.absent + session.excused + session.notMarked;
+        const presentPercent = total > 0 ? Math.round((session.present / total) * 100) : 0;
+        const absentPercent = 100 - presentPercent;
+        return `
+          <div class="trend-row">
+            <div class="trend-label">${session.label}</div>
+            <div class="trend-bar">
+              <span class="trend-present" style="width: ${presentPercent}%;"></span>
+              <span class="trend-absent" style="width: ${absentPercent}%;"></span>
+            </div>
+            <div class="trend-rate">${session.attendanceRate}%</div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('attendanceTrend').innerHTML = `<div class="trend-list">${trendRows}</div>`;
+    }
+
+    function renderAttendanceDistribution(attendance) {
+      if (!attendance.distribution || attendance.distribution.total === 0) {
+        document.getElementById('attendanceDistribution').innerHTML =
+          '<p style="color: var(--gray-500); text-align: center;">No attendance distribution available yet.</p>';
+        return;
+      }
+
+      const total = attendance.distribution.total;
+      const rows = [
+        { label: '90–100%', value: attendance.distribution.high, className: 'high' },
+        { label: '70–89%', value: attendance.distribution.mid, className: 'mid' },
+        { label: '<70%', value: attendance.distribution.low, className: 'low' }
+      ];
+
+      const html = rows.map(row => {
+        const percent = total > 0 ? Math.round((row.value / total) * 100) : 0;
+        return `
+          <div class="band-row">
+            <div class="trend-label">${row.label}</div>
+            <div class="band-bar">
+              <div class="band-fill ${row.className}" style="width: ${percent}%;"></div>
+            </div>
+            <div class="trend-rate">${row.value}</div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('attendanceDistribution').innerHTML = `<div class="band-list">${html}</div>`;
+    }
+
+    function renderProtocolSummary(protocol) {
+      if (!protocol) {
+        document.getElementById('protocolSummary').innerHTML =
+          '<p style="color: var(--gray-500); text-align: center;">No protocol data available yet.</p>';
+        return;
+      }
+
+      const summaryHtml = `
+        <div class="protocol-metrics">
+          <div class="metric-tile">
+            <h4>${protocol.requiredItems}</h4>
+            <span>Required items</span>
+          </div>
+          <div class="metric-tile">
+            <h4>${protocol.completedItems}</h4>
+            <span>Completed items</span>
+          </div>
+          <div class="metric-tile">
+            <h4>${protocol.completionRate}%</h4>
+            <span>Protocol completion rate</span>
+          </div>
+          <div class="metric-tile">
+            <h4>${protocol.needsReviewCount}</h4>
+            <span>Items below 50%</span>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('protocolSummary').innerHTML = summaryHtml;
+
+      const checklistContainer = document.getElementById('protocolChecklist');
+      if (!checklistContainer) {
+        return;
+      }
+
+      if (protocol.instrumentStats && protocol.instrumentStats.length > 0) {
+        const checklistHtml = protocol.instrumentStats.map(item => `
+          <div class="protocol-item">
+            <div class="badge">${item.number}</div>
+            <div class="name">${item.name}</div>
+            <div class="stat">${item.completed}/${item.total}</div>
+            <div class="stat">${item.percentage}%</div>
+          </div>
+        `).join('');
+        checklistContainer.innerHTML = checklistHtml;
+      } else {
+        checklistContainer.innerHTML =
+          '<p style="color: var(--gray-500); font-size: 0.85rem;">No protocol completion data available.</p>';
+      }
+    }
+
+    function renderNeedsAttention(items) {
+      if (!items || items.length === 0) {
+        document.getElementById('needsAttention').innerHTML =
+          '<p style="color: var(--gray-500); text-align: center;">No critical items detected for this filter.</p>';
+        return;
+      }
+
+      const html = items.map(item => `
+        <div class="attention-item">
+          <span class="attention-badge ${item.severity}">${item.severity}</span>
+          <div>
+            <div style="font-weight: 600; color: var(--gray-800);">${item.message}</div>
+            <div class="card-subtitle">${item.action}</div>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('needsAttention').innerHTML = html;
+    }
+
+    function renderComparison(comparison) {
+      document.getElementById('comparisonTitle').textContent = comparison.title || 'Comparison';
+      if (!comparison.entries || comparison.entries.length === 0) {
+        document.getElementById('comparisonPanel').innerHTML =
+          `<p style="color: var(--gray-500); text-align: center;">${comparison.emptyMessage || 'No comparison data available.'}</p>`;
+        return;
+      }
+
+      const rows = comparison.entries.map(entry => `
+        <tr>
+          <td>${entry.label}</td>
+          <td>${entry.participants}</td>
+          <td>${entry.averageAttendance}%</td>
+          <td>${entry.protocolCompletion}%</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('comparisonPanel').innerHTML = `
+        <table class="comparison-table">
+          <thead>
+            <tr>
+              <th>Group</th>
+              <th>Participants</th>
+              <th>Avg Attendance</th>
+              <th>Protocol Completion</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function renderAboutSummary(about) {
+      if (!about) return;
+      document.getElementById('aboutSummary').innerHTML = `
+        <div class="progress-item">
+          <div class="progress-header">
+            <span class="progress-label">Research Sites</span>
+            <span class="progress-value">${about.siteCount} Active</span>
+          </div>
+        </div>
+        <div class="progress-item">
+          <div class="progress-header">
+            <span class="progress-label">Study Cohorts</span>
+            <span class="progress-value">${about.cohortCount}</span>
+          </div>
+        </div>
+        <div class="progress-item">
+          <div class="progress-header">
+            <span class="progress-label">Protocol Items</span>
+            <span class="progress-value">${about.protocolItems} Required</span>
+          </div>
+        </div>
+        <div class="progress-item">
+          <div class="progress-header">
+            <span class="progress-label">Total Enrolled Participants</span>
+            <span class="progress-value">${about.totalParticipants}</span>
+          </div>
+        </div>
+        <div class="progress-item">
+          <div class="progress-header">
+            <span class="progress-label">Platform</span>
+            <span class="progress-value">${about.platform}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function handleError(error) {
+      console.error('Error loading snapshot:', error);
+      document.getElementById('kpiGrid').innerHTML =
+        '<p style="text-align: center; color: var(--danger-color); grid-column: 1/-1; padding: 2rem;">Unable to load dashboard snapshot. Please refresh the page.</p>';
+      document.getElementById('attendanceTrend').innerHTML =
+        '<p style="text-align: center; color: var(--danger-color); padding: 2rem;">Attendance insights unavailable.</p>';
+      document.getElementById('attendanceDistribution').innerHTML =
+        '<p style="text-align: center; color: var(--danger-color); padding: 2rem;">Attendance insights unavailable.</p>';
+      document.getElementById('protocolSummary').innerHTML =
+        '<p style="text-align: center; color: var(--danger-color); padding: 2rem;">Protocol insights unavailable.</p>';
+      document.getElementById('needsAttention').innerHTML =
+        '<p style="text-align: center; color: var(--danger-color); padding: 2rem;">Unable to load attention summary.</p>';
+      document.getElementById('comparisonPanel').innerHTML =
+        '<p style="text-align: center; color: var(--danger-color); padding: 2rem;">Comparison data unavailable.</p>';
+    }
+  </script>
+</body>
+</html>
