@@ -4865,18 +4865,9 @@
                   </button>
                 </div>
                 <div style="display: grid; gap: 0.5rem;">
-                  <div style="display: grid; grid-template-columns: minmax(160px, 200px) 1fr; gap: 0.5rem; align-items: center;">
-                    <span style="font-size: 0.85rem; color: var(--gray-700); font-weight: 500;">GoPro Recording</span>
-                    <input type="url" class="form-input" id="sessionRecordGopro_${session.sessionId}" placeholder="Paste GoPro link" value="${escapeHtml(session.goproLink || '')}">
-                  </div>
-                  <div style="display: grid; grid-template-columns: minmax(160px, 200px) 1fr; gap: 0.5rem; align-items: center;">
-                    <span style="font-size: 0.85rem; color: var(--gray-700); font-weight: 500;">Tascam Recording</span>
-                    <input type="url" class="form-input" id="sessionRecordTascam_${session.sessionId}" placeholder="Paste Tascam link" value="${escapeHtml(session.tascamLink || '')}">
-                  </div>
-                  <div style="display: grid; grid-template-columns: minmax(160px, 200px) 1fr; gap: 0.5rem; align-items: center;">
-                    <span style="font-size: 0.85rem; color: var(--gray-700); font-weight: 500;">Meeting Owl Recording</span>
-                    <input type="url" class="form-input" id="sessionRecordOwl_${session.sessionId}" placeholder="Paste Meeting Owl link" value="${escapeHtml(session.meetingOwlLink || '')}">
-                  </div>
+                  ${renderSessionRecordingRow(session.sessionId, 'gopro', 'GoPro Recording', session.goproLink)}
+                  ${renderSessionRecordingRow(session.sessionId, 'tascam', 'Tascam Recording', session.tascamLink)}
+                  ${renderSessionRecordingRow(session.sessionId, 'owl', 'Meeting Owl Recording', session.meetingOwlLink)}
                 </div>
               </div>
             </div>
@@ -4884,6 +4875,35 @@
         }).join('')}
       `;
       ensureSessionRecordingsTabStyles();
+    }
+
+    function renderSessionRecordingRow(sessionId, type, label, linkValue) {
+      const trimmedLink = (linkValue || '').trim();
+      const hasLink = trimmedLink.length > 0;
+      const buttonLabel = hasLink ? 'Open Link' : 'No Link';
+      const buttonClass = hasLink ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-secondary';
+      const buttonStyle = hasLink ? '' : 'opacity: 0.6; cursor: default;';
+
+      return `
+        <div style="display: grid; grid-template-columns: minmax(160px, 200px) 110px minmax(200px, 420px); gap: 0.5rem; align-items: center;">
+          <span style="font-size: 0.85rem; color: var(--gray-700); font-weight: 500;">${label}</span>
+          <button type="button" class="${buttonClass}" style="${buttonStyle}" id="sessionRecordBtn_${type}_${sessionId}" data-session-link="${escapeHtml(trimmedLink)}" onclick="openSessionRecordingLink('${sessionId}', '${type}', this)" ${hasLink ? '' : 'disabled'}>
+            ${buttonLabel}
+          </button>
+          <input type="url" class="form-input" id="sessionRecord${capitalize(type)}_${sessionId}" placeholder="Paste link" value="">
+        </div>
+      `;
+    }
+
+    function openSessionRecordingLink(sessionId, type, buttonEl) {
+      const link = buttonEl ? buttonEl.getAttribute('data-session-link') : '';
+      if (!link) return;
+      window.open(link, '_blank', 'noopener');
+    }
+
+    function capitalize(value) {
+      if (!value) return '';
+      return value.charAt(0).toUpperCase() + value.slice(1);
     }
 
     function switchSessionRecordingsTab(tabIndex) {
@@ -4954,12 +4974,31 @@
         .withSuccessHandler(function(result) {
           if (result.success) {
             showToast('Session recordings updated', 'success');
+            updateSessionRecordingButtonState(`gopro`, sessionId, payload.goproLink);
+            updateSessionRecordingButtonState(`tascam`, sessionId, payload.tascamLink);
+            updateSessionRecordingButtonState(`owl`, sessionId, payload.meetingOwlLink);
+            if (goproInput) goproInput.value = '';
+            if (tascamInput) tascamInput.value = '';
+            if (owlInput) owlInput.value = '';
           } else {
             showToast(result.message || 'Unable to update recordings', 'error');
           }
         })
         .withFailureHandler(handleError)
         .updateSessionRecordings(sessionToken, sessionId, payload);
+    }
+
+    function updateSessionRecordingButtonState(type, sessionId, linkValue) {
+      const button = document.getElementById(`sessionRecordBtn_${type}_${sessionId}`);
+      if (!button) return;
+      const trimmed = (linkValue || '').trim();
+      const hasLink = trimmed.length > 0;
+      button.textContent = hasLink ? 'Open Link' : 'No Link';
+      button.setAttribute('data-session-link', trimmed);
+      button.disabled = !hasLink;
+      button.className = hasLink ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-secondary';
+      button.style.opacity = hasLink ? '' : '0.6';
+      button.style.cursor = hasLink ? '' : 'default';
     }
 
     function renderAttendanceInterfaceInline(rolloutId, sessions, participants) {
