@@ -971,6 +971,10 @@
             <span class="material-icons">video_library</span>
             Session Recordings
           </a>
+          <a class="nav-item" onclick="showSection('fieldNotes')">
+            <span class="material-icons">edit_note</span>
+            Field Notes
+          </a>
           <a class="nav-item" onclick="showSection('attendanceReports')">
             <span class="material-icons">assessment</span>
             Attendance Reports
@@ -1076,6 +1080,9 @@
 
         <!-- Session Recordings Section -->
         <section id="sessionRecordingsSection" class="hidden"></section>
+
+        <!-- Field Notes Section -->
+        <section id="fieldNotesSection" class="hidden"></section>
 
         <!-- Cohorts Section -->
         <section id="cohortsSection" class="hidden"></section>
@@ -1247,7 +1254,7 @@
     // ============================================
     function showSection(section) {
       // Hide all sections
-      const sections = ['dashboard', 'participants', 'enroll', 'attendance', 'sessionRecordings', 'attendanceReports', 'cohorts', 'users', 'reports', 'exports', 'settings', 'participantDetail'];
+      const sections = ['dashboard', 'participants', 'enroll', 'attendance', 'sessionRecordings', 'fieldNotes', 'attendanceReports', 'cohorts', 'users', 'reports', 'exports', 'settings', 'participantDetail'];
       sections.forEach(s => {
         const el = document.getElementById(s + 'Section');
         if (el) el.classList.add('hidden');
@@ -1289,6 +1296,7 @@
         enroll: 'Enroll Participant',
         attendance: 'Mark Attendance',
         sessionRecordings: 'Session Recordings',
+        fieldNotes: 'Field Notes',
         attendanceReports: 'Attendance Reports',
         cohorts: 'Study Cohorts',
         users: 'User Management',
@@ -1314,6 +1322,9 @@
           break;
         case 'sessionRecordings':
           loadSessionRecordings();
+          break;
+        case 'fieldNotes':
+          loadFieldNotes();
           break;
         case 'attendanceReports':
           loadAttendanceReports();
@@ -4823,6 +4834,204 @@
         .getSessionsByRollout(sessionToken, currentRolloutFilter);
     }
 
+    function loadFieldNotes() {
+      const section = document.getElementById('fieldNotesSection');
+
+      if (currentRolloutFilter === 'All') {
+        section.innerHTML = `
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">
+                <span class="material-icons">edit_note</span>
+                Field Notes
+              </h3>
+            </div>
+            <div class="card-body">
+              <div class="empty-state">
+                <span class="material-icons">filter_alt</span>
+                <h3>Please select a specific cohort</h3>
+                <p>Use the cohort filter at the top right to select a specific study cohort, then you can add field notes.</p>
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      section.innerHTML = `
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">
+              <span class="material-icons">edit_note</span>
+              Field Notes
+            </h3>
+          </div>
+          <div class="card-body" id="fieldNotesBody">
+            <div class="loading">
+              <div class="spinner"></div>
+              <p>Loading sessions...</p>
+            </div>
+          </div>
+        </div>
+      `;
+
+      google.script.run
+        .withSuccessHandler(function(result) {
+          if (!result || !result.success) {
+            document.getElementById('fieldNotesBody').innerHTML = `
+              <div class="empty-state">
+                <span class="material-icons">error</span>
+                <h3>${result && result.message ? result.message : 'Unable to load sessions'}</h3>
+              </div>
+            `;
+            return;
+          }
+          renderFieldNotesInterface(result.sessions || []);
+        })
+        .withFailureHandler(function(error) {
+          handleError(error);
+          document.getElementById('fieldNotesBody').innerHTML = `
+            <div class="empty-state">
+              <span class="material-icons">error</span>
+              <h3>Unable to load sessions</h3>
+            </div>
+          `;
+        })
+        .getSessionsByRollout(sessionToken, currentRolloutFilter);
+    }
+
+    function renderFieldNotesInterface(sessions) {
+      const container = document.getElementById('fieldNotesBody');
+      if (!container) return;
+
+      if (sessions.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <span class="material-icons">event_busy</span>
+            <h3>No sessions configured</h3>
+            <p>This cohort doesn't have any sessions set up yet. Sessions are created when you create the cohort.</p>
+          </div>
+        `;
+        return;
+      }
+
+      sessions.sort((a, b) => a.sessionNumber - b.sessionNumber);
+
+      container.innerHTML = `
+        <div class="field-notes-tabs" style="margin-bottom: 1rem; border-bottom: 2px solid var(--gray-200);">
+          ${sessions.map((session, idx) => `
+            <button class="field-notes-tab-button ${idx === 0 ? 'active' : ''}" onclick="switchFieldNotesTab(${idx})" data-tab="${idx}">
+              ${escapeHtml(session.sessionName || 'Session ' + session.sessionNumber)}
+              ${session.sessionDate ? '<br><small style="font-weight: 400;">' + formatDate(session.sessionDate) + '</small>' : ''}
+            </button>
+          `).join('')}
+        </div>
+        ${sessions.map((session, idx) => {
+          const sessionDate = session.sessionDate ? formatDate(session.sessionDate) : 'Date not set';
+          return `
+            <div class="field-notes-tab-content ${idx === 0 ? 'active' : ''}" data-tab="${idx}" data-session-id="${session.sessionId}">
+              <div style="padding: 1rem; border: 1px solid var(--gray-200); border-radius: var(--border-radius); background: white;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;">
+                  <div>
+                    <div style="font-weight: 600;">${escapeHtml(session.sessionName || 'Session ' + session.sessionNumber)}</div>
+                    <div style="font-size: 0.85rem; color: var(--gray-500);">${sessionDate}</div>
+                  </div>
+                  <button class="btn btn-sm btn-primary" type="button" onclick="saveSessionFieldNotesFromSection('${session.sessionId}')">
+                    <span class="material-icons">note_add</span>
+                    Save Notes
+                  </button>
+                </div>
+                <div class="field-notes-toolbar">
+                  <button class="btn btn-sm btn-secondary" type="button" onclick="applyFieldNotesCommand('${session.sessionId}', 'bold')">
+                    <span class="material-icons" style="font-size: 16px;">format_bold</span>
+                  </button>
+                  <button class="btn btn-sm btn-secondary" type="button" onclick="applyFieldNotesCommand('${session.sessionId}', 'italic')">
+                    <span class="material-icons" style="font-size: 16px;">format_italic</span>
+                  </button>
+                  <button class="btn btn-sm btn-secondary" type="button" onclick="applyFieldNotesCommand('${session.sessionId}', 'insertUnorderedList')">
+                    <span class="material-icons" style="font-size: 16px;">format_list_bulleted</span>
+                  </button>
+                  <button class="btn btn-sm btn-secondary" type="button" onclick="applyFieldNotesCommand('${session.sessionId}', 'insertOrderedList')">
+                    <span class="material-icons" style="font-size: 16px;">format_list_numbered</span>
+                  </button>
+                  <button class="btn btn-sm btn-secondary" type="button" onclick="clearFieldNotes('${session.sessionId}')">
+                    <span class="material-icons" style="font-size: 16px;">format_clear</span>
+                  </button>
+                </div>
+                <div class="field-notes-editor field-notes-editor--large" id="sessionFieldNotes_${session.sessionId}" contenteditable="true" data-placeholder="Write field notes here...">${formatFieldNotesHtml(session.fieldNotesHtml || '')}</div>
+                <div style="margin-top: 1rem;">
+                  ${renderSessionRecordingRow(session.sessionId, 'fieldNotes', 'Field Notes Link', session.fieldNotesLink)}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      `;
+      ensureFieldNotesTabStyles();
+    }
+
+    function switchFieldNotesTab(tabIndex) {
+      document.querySelectorAll('.field-notes-tab-button').forEach(btn => btn.classList.remove('active'));
+      document.querySelectorAll('.field-notes-tab-content').forEach(content => content.classList.remove('active'));
+
+      const activeButton = document.querySelector(`.field-notes-tab-button[data-tab="${tabIndex}"]`);
+      const activeTab = document.querySelector(`.field-notes-tab-content[data-tab="${tabIndex}"]`);
+      if (activeButton) activeButton.classList.add('active');
+      if (activeTab) activeTab.classList.add('active');
+    }
+
+    function ensureFieldNotesTabStyles() {
+      if (document.getElementById('fieldNotesTabStyles')) return;
+
+      const style = document.createElement('style');
+      style.id = 'fieldNotesTabStyles';
+      style.textContent = `
+        .field-notes-tabs {
+          display: flex;
+          gap: 0.5rem;
+          flex-wrap: wrap;
+        }
+        .field-notes-tab-button {
+          padding: 0.5rem 1rem;
+          background: transparent;
+          border: none;
+          border-bottom: 2px solid transparent;
+          cursor: pointer;
+          font-size: 0.875rem;
+          transition: all 0.2s;
+        }
+        .field-notes-tab-button:hover {
+          background: var(--gray-50);
+        }
+        .field-notes-tab-button.active {
+          border-bottom-color: var(--primary-color);
+          font-weight: 600;
+          color: var(--primary-color);
+        }
+        .field-notes-tab-content {
+          display: none;
+        }
+        .field-notes-tab-content.active {
+          display: block;
+        }
+        .field-notes-toolbar {
+          display: flex;
+          gap: 0.5rem;
+          flex-wrap: wrap;
+          margin-bottom: 0.75rem;
+        }
+        .field-notes-editor--large {
+          min-height: 220px;
+          max-width: 920px;
+          width: 100%;
+          background: var(--gray-50);
+          border: 1px solid var(--gray-200);
+          box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
     function renderSessionRecordingsInterface(sessions) {
       const container = document.getElementById('sessionRecordingsBody');
       if (!container) return;
@@ -4868,34 +5077,6 @@
                   ${renderSessionRecordingRow(session.sessionId, 'gopro', 'GoPro Recording', session.goproLink)}
                   ${renderSessionRecordingRow(session.sessionId, 'tascam', 'Tascam Recording', session.tascamLink)}
                   ${renderSessionRecordingRow(session.sessionId, 'owl', 'Meeting Owl Recording', session.meetingOwlLink)}
-                </div>
-                <div style="margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--gray-200);">
-                  <div style="font-weight: 600; margin-bottom: 0.5rem;">Field Notes</div>
-                  <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.5rem;">
-                    <button class="btn btn-sm btn-secondary" type="button" onclick="applyFieldNotesCommand('${session.sessionId}', 'bold')">
-                      <span class="material-icons" style="font-size: 16px;">format_bold</span>
-                    </button>
-                    <button class="btn btn-sm btn-secondary" type="button" onclick="applyFieldNotesCommand('${session.sessionId}', 'italic')">
-                      <span class="material-icons" style="font-size: 16px;">format_italic</span>
-                    </button>
-                    <button class="btn btn-sm btn-secondary" type="button" onclick="applyFieldNotesCommand('${session.sessionId}', 'insertUnorderedList')">
-                      <span class="material-icons" style="font-size: 16px;">format_list_bulleted</span>
-                    </button>
-                    <button class="btn btn-sm btn-secondary" type="button" onclick="applyFieldNotesCommand('${session.sessionId}', 'insertOrderedList')">
-                      <span class="material-icons" style="font-size: 16px;">format_list_numbered</span>
-                    </button>
-                    <button class="btn btn-sm btn-secondary" type="button" onclick="clearFieldNotes('${session.sessionId}')">
-                      <span class="material-icons" style="font-size: 16px;">format_clear</span>
-                    </button>
-                    <button class="btn btn-sm btn-primary" type="button" onclick="saveSessionFieldNotesFromSection('${session.sessionId}')">
-                      <span class="material-icons">note_add</span>
-                      Save Notes
-                    </button>
-                  </div>
-                  <div class="field-notes-editor" id="sessionFieldNotes_${session.sessionId}" contenteditable="true" data-placeholder="Write field notes here...">${formatFieldNotesHtml(session.fieldNotesHtml || '')}</div>
-                  <div style="margin-top: 0.75rem;">
-                    ${renderSessionRecordingRow(session.sessionId, 'fieldNotes', 'Field Notes Link', session.fieldNotesLink)}
-                  </div>
                 </div>
               </div>
             </div>
@@ -6434,6 +6615,10 @@
 
       if (isSectionVisible('sessionRecordings')) {
         loadSessionRecordings();
+      }
+
+      if (isSectionVisible('fieldNotes')) {
+        loadFieldNotes();
       }
 
       if (isSectionVisible('attendanceReports')) {
