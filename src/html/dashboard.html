@@ -4841,10 +4841,18 @@
       sessions.sort((a, b) => a.sessionNumber - b.sessionNumber);
 
       container.innerHTML = `
-        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
-          ${sessions.map(session => {
-            const sessionDate = session.sessionDate ? formatDate(session.sessionDate) : 'Date not set';
-            return `
+        <div class="session-recordings-tabs" style="margin-bottom: 1rem; border-bottom: 2px solid var(--gray-200);">
+          ${sessions.map((session, idx) => `
+            <button class="session-recordings-tab-button ${idx === 0 ? 'active' : ''}" onclick="switchSessionRecordingsTab(${idx})" data-tab="${idx}">
+              ${escapeHtml(session.sessionName || 'Session ' + session.sessionNumber)}
+              ${session.sessionDate ? '<br><small style="font-weight: 400;">' + formatDate(session.sessionDate) + '</small>' : ''}
+            </button>
+          `).join('')}
+        </div>
+        ${sessions.map((session, idx) => {
+          const sessionDate = session.sessionDate ? formatDate(session.sessionDate) : 'Date not set';
+          return `
+            <div class="session-recordings-tab-content ${idx === 0 ? 'active' : ''}" data-tab="${idx}" data-session-id="${session.sessionId}">
               <div style="padding: 0.75rem; border: 1px solid var(--gray-200); border-radius: var(--border-radius); background: white;">
                 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem;">
                   <div>
@@ -4862,10 +4870,59 @@
                   <input type="url" class="form-input" id="sessionRecordOwl_${session.sessionId}" placeholder="Meeting Owl recording link" value="${escapeHtml(session.meetingOwlLink || '')}">
                 </div>
               </div>
-            `;
-          }).join('')}
-        </div>
+            </div>
+          `;
+        }).join('')}
       `;
+      ensureSessionRecordingsTabStyles();
+    }
+
+    function switchSessionRecordingsTab(tabIndex) {
+      document.querySelectorAll('.session-recordings-tab-button').forEach(btn => btn.classList.remove('active'));
+      document.querySelectorAll('.session-recordings-tab-content').forEach(content => content.classList.remove('active'));
+
+      const activeButton = document.querySelector(`.session-recordings-tab-button[data-tab="${tabIndex}"]`);
+      const activeTab = document.querySelector(`.session-recordings-tab-content[data-tab="${tabIndex}"]`);
+      if (activeButton) activeButton.classList.add('active');
+      if (activeTab) activeTab.classList.add('active');
+    }
+
+    function ensureSessionRecordingsTabStyles() {
+      if (document.getElementById('sessionRecordingsTabStyles')) return;
+
+      const style = document.createElement('style');
+      style.id = 'sessionRecordingsTabStyles';
+      style.textContent = `
+        .session-recordings-tabs {
+          display: flex;
+          gap: 0.5rem;
+          flex-wrap: wrap;
+        }
+        .session-recordings-tab-button {
+          padding: 0.5rem 1rem;
+          background: transparent;
+          border: none;
+          border-bottom: 2px solid transparent;
+          cursor: pointer;
+          font-size: 0.875rem;
+          transition: all 0.2s;
+        }
+        .session-recordings-tab-button:hover {
+          background: var(--gray-50);
+        }
+        .session-recordings-tab-button.active {
+          border-bottom-color: var(--primary-color);
+          font-weight: 600;
+          color: var(--primary-color);
+        }
+        .session-recordings-tab-content {
+          display: none;
+        }
+        .session-recordings-tab-content.active {
+          display: block;
+        }
+      `;
+      document.head.appendChild(style);
     }
 
     function saveSessionRecordingsFromSection(sessionId) {
@@ -6221,6 +6278,10 @@
 
       if (isSectionVisible('attendance')) {
         loadAttendance();
+      }
+
+      if (isSectionVisible('sessionRecordings')) {
+        loadSessionRecordings();
       }
 
       if (isSectionVisible('attendanceReports')) {
