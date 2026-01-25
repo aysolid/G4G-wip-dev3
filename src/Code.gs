@@ -4217,6 +4217,21 @@ function exportChecklistCSV(token, filters) {
 
   sheet.autoResizeRows(1, Math.max(1, rows.length + 1));
 
+  if (rows.length > 0 && instrumentHeaders.length > 0) {
+    const instrumentRange = sheet.getRange(2, 3, rows.length, instrumentHeaders.length);
+    const greenRule = SpreadsheetApp.newConditionalFormatRule()
+      .whenTextContains('✓')
+      .setFontColor('#16a34a')
+      .setRanges([instrumentRange])
+      .build();
+    const redRule = SpreadsheetApp.newConditionalFormatRule()
+      .whenTextContains('✗')
+      .setFontColor('#dc2626')
+      .setRanges([instrumentRange])
+      .build();
+    sheet.setConditionalFormatRules([greenRule, redRule]);
+  }
+
   const exportUrl = 'https://docs.google.com/spreadsheets/d/' + spreadsheet.getId() + '/export?format=xlsx';
   const response = UrlFetchApp.fetch(exportUrl, {
     headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
