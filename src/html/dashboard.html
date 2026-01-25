@@ -4869,6 +4869,34 @@
                   ${renderSessionRecordingRow(session.sessionId, 'tascam', 'Tascam Recording', session.tascamLink)}
                   ${renderSessionRecordingRow(session.sessionId, 'owl', 'Meeting Owl Recording', session.meetingOwlLink)}
                 </div>
+                <div style="margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--gray-200);">
+                  <div style="font-weight: 600; margin-bottom: 0.5rem;">Field Notes</div>
+                  <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.5rem;">
+                    <button class="btn btn-sm btn-secondary" type="button" onclick="applyFieldNotesCommand('${session.sessionId}', 'bold')">
+                      <span class="material-icons" style="font-size: 16px;">format_bold</span>
+                    </button>
+                    <button class="btn btn-sm btn-secondary" type="button" onclick="applyFieldNotesCommand('${session.sessionId}', 'italic')">
+                      <span class="material-icons" style="font-size: 16px;">format_italic</span>
+                    </button>
+                    <button class="btn btn-sm btn-secondary" type="button" onclick="applyFieldNotesCommand('${session.sessionId}', 'insertUnorderedList')">
+                      <span class="material-icons" style="font-size: 16px;">format_list_bulleted</span>
+                    </button>
+                    <button class="btn btn-sm btn-secondary" type="button" onclick="applyFieldNotesCommand('${session.sessionId}', 'insertOrderedList')">
+                      <span class="material-icons" style="font-size: 16px;">format_list_numbered</span>
+                    </button>
+                    <button class="btn btn-sm btn-secondary" type="button" onclick="clearFieldNotes('${session.sessionId}')">
+                      <span class="material-icons" style="font-size: 16px;">format_clear</span>
+                    </button>
+                    <button class="btn btn-sm btn-primary" type="button" onclick="saveSessionFieldNotesFromSection('${session.sessionId}')">
+                      <span class="material-icons">note_add</span>
+                      Save Notes
+                    </button>
+                  </div>
+                  <div class="field-notes-editor" id="sessionFieldNotes_${session.sessionId}" contenteditable="true" data-placeholder="Write field notes here...">${formatFieldNotesHtml(session.fieldNotesHtml || '')}</div>
+                  <div style="margin-top: 0.75rem;">
+                    ${renderSessionRecordingRow(session.sessionId, 'fieldNotes', 'Field Notes Link', session.fieldNotesLink)}
+                  </div>
+                </div>
               </div>
             </div>
           `;
@@ -4904,6 +4932,24 @@
     function capitalize(value) {
       if (!value) return '';
       return value.charAt(0).toUpperCase() + value.slice(1);
+    }
+
+    function formatFieldNotesHtml(html) {
+      if (!html) return '';
+      return html.replace(/`/g, '&#96;');
+    }
+
+    function applyFieldNotesCommand(sessionId, command) {
+      const editor = document.getElementById(`sessionFieldNotes_${sessionId}`);
+      if (!editor) return;
+      editor.focus();
+      document.execCommand(command, false, null);
+    }
+
+    function clearFieldNotes(sessionId) {
+      const editor = document.getElementById(`sessionFieldNotes_${sessionId}`);
+      if (!editor) return;
+      editor.innerHTML = '';
     }
 
     function switchSessionRecordingsTab(tabIndex) {
@@ -4950,6 +4996,23 @@
         .session-recordings-tab-content.active {
           display: block;
         }
+        .field-notes-editor {
+          min-height: 140px;
+          border: 1px solid var(--gray-200);
+          border-radius: var(--border-radius);
+          padding: 0.75rem;
+          background: white;
+          font-size: 0.9rem;
+        }
+        .field-notes-editor:focus {
+          outline: none;
+          border-color: var(--primary-color);
+          box-shadow: 0 0 0 1px var(--primary-color);
+        }
+        .field-notes-editor:empty:before {
+          content: attr(data-placeholder);
+          color: var(--gray-400);
+        }
       `;
       document.head.appendChild(style);
     }
@@ -4964,10 +5027,14 @@
       const tascamInput = document.getElementById(`sessionRecordTascam_${sessionId}`);
       const owlInput = document.getElementById(`sessionRecordOwl_${sessionId}`);
 
+      const existingGopro = getExistingSessionLink('gopro', sessionId);
+      const existingTascam = getExistingSessionLink('tascam', sessionId);
+      const existingOwl = getExistingSessionLink('owl', sessionId);
+
       const payload = {
-        goproLink: goproInput ? goproInput.value.trim() : '',
-        tascamLink: tascamInput ? tascamInput.value.trim() : '',
-        meetingOwlLink: owlInput ? owlInput.value.trim() : ''
+        goproLink: goproInput && goproInput.value.trim() ? goproInput.value.trim() : existingGopro,
+        tascamLink: tascamInput && tascamInput.value.trim() ? tascamInput.value.trim() : existingTascam,
+        meetingOwlLink: owlInput && owlInput.value.trim() ? owlInput.value.trim() : existingOwl
       };
 
       google.script.run
@@ -4986,6 +5053,43 @@
         })
         .withFailureHandler(handleError)
         .updateSessionRecordings(sessionToken, sessionId, payload);
+    }
+
+    function saveSessionFieldNotesFromSection(sessionId) {
+      if (currentUser.role === 'viewer') {
+        showToast('Only administrators and facilitators can update field notes', 'error');
+        return;
+      }
+
+      const editor = document.getElementById(`sessionFieldNotes_${sessionId}`);
+      const linkInput = document.getElementById(`sessionRecordFieldNotes_${sessionId}`);
+      const existingLink = getExistingSessionLink('fieldNotes', sessionId);
+      const notesHtml = editor ? editor.innerHTML.trim() : '';
+      const notesText = editor ? editor.innerText.trim() : '';
+      const fieldNotesLink = linkInput && linkInput.value.trim() ? linkInput.value.trim() : existingLink;
+
+      google.script.run
+        .withSuccessHandler(function(result) {
+          if (result.success) {
+            showToast('Field notes updated', 'success');
+            updateSessionRecordingButtonState('fieldNotes', sessionId, fieldNotesLink);
+            if (linkInput) linkInput.value = '';
+          } else {
+            showToast(result.message || 'Unable to update field notes', 'error');
+          }
+        })
+        .withFailureHandler(handleError)
+        .updateSessionFieldNotes(sessionToken, sessionId, {
+          notesHtml: notesHtml,
+          notesText: notesText,
+          fieldNotesLink: fieldNotesLink
+        });
+    }
+
+    function getExistingSessionLink(type, sessionId) {
+      const button = document.getElementById(`sessionRecordBtn_${type}_${sessionId}`);
+      if (!button) return '';
+      return button.getAttribute('data-session-link') || '';
     }
 
     function updateSessionRecordingButtonState(type, sessionId, linkValue) {

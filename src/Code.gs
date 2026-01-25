@@ -154,7 +154,8 @@ function initializeDatabase() {
   // Create StudySessions sheet
   createSheetIfNotExists(ss, 'StudySessions', [
     'sessionId', 'rolloutId', 'sessionNumber', 'sessionDate', 'sessionName',
-    'status', 'createdAt', 'createdBy', 'goproLink', 'tascamLink', 'meetingOwlLink'
+    'status', 'createdAt', 'createdBy', 'goproLink', 'tascamLink', 'meetingOwlLink',
+    'fieldNotesHtml', 'fieldNotesText', 'fieldNotesUpdatedAt', 'fieldNotesUpdatedBy', 'fieldNotesLink'
   ]);
   const sessionsSheet = ss.getSheetByName('StudySessions');
   if (sessionsSheet) {
@@ -1081,7 +1082,12 @@ function getSessionsByRollout(token, rolloutId) {
           createdBy: data[i][headers.indexOf('createdBy')],
           goproLink: data[i][headers.indexOf('goproLink')],
           tascamLink: data[i][headers.indexOf('tascamLink')],
-          meetingOwlLink: data[i][headers.indexOf('meetingOwlLink')]
+          meetingOwlLink: data[i][headers.indexOf('meetingOwlLink')],
+          fieldNotesHtml: data[i][headers.indexOf('fieldNotesHtml')],
+          fieldNotesText: data[i][headers.indexOf('fieldNotesText')],
+          fieldNotesUpdatedAt: data[i][headers.indexOf('fieldNotesUpdatedAt')],
+          fieldNotesUpdatedBy: data[i][headers.indexOf('fieldNotesUpdatedBy')],
+          fieldNotesLink: data[i][headers.indexOf('fieldNotesLink')]
         });
       }
     }
@@ -1139,6 +1145,16 @@ function createSession(token, sessionData) {
         return sessionData.tascamLink || '';
       case 'meetingOwlLink':
         return sessionData.meetingOwlLink || '';
+      case 'fieldNotesHtml':
+        return sessionData.fieldNotesHtml || '';
+      case 'fieldNotesText':
+        return sessionData.fieldNotesText || '';
+      case 'fieldNotesUpdatedAt':
+        return sessionData.fieldNotesUpdatedAt || '';
+      case 'fieldNotesUpdatedBy':
+        return sessionData.fieldNotesUpdatedBy || '';
+      case 'fieldNotesLink':
+        return sessionData.fieldNotesLink || '';
       default:
         return '';
     }
@@ -1204,6 +1220,16 @@ function batchCreateSessions(token, rolloutId, sessionsData) {
           return sessionData.tascamLink || '';
         case 'meetingOwlLink':
           return sessionData.meetingOwlLink || '';
+        case 'fieldNotesHtml':
+          return sessionData.fieldNotesHtml || '';
+        case 'fieldNotesText':
+          return sessionData.fieldNotesText || '';
+        case 'fieldNotesUpdatedAt':
+          return sessionData.fieldNotesUpdatedAt || '';
+        case 'fieldNotesUpdatedBy':
+          return sessionData.fieldNotesUpdatedBy || '';
+        case 'fieldNotesLink':
+          return sessionData.fieldNotesLink || '';
         default:
           return '';
       }
@@ -1269,6 +1295,21 @@ function updateSession(token, sessionId, sessionData) {
       if (sessionData.meetingOwlLink !== undefined) {
         sessionsSheet.getRange(i + 1, headers.indexOf('meetingOwlLink') + 1).setValue(sessionData.meetingOwlLink);
       }
+      if (sessionData.fieldNotesHtml !== undefined) {
+        sessionsSheet.getRange(i + 1, headers.indexOf('fieldNotesHtml') + 1).setValue(sessionData.fieldNotesHtml);
+      }
+      if (sessionData.fieldNotesText !== undefined) {
+        sessionsSheet.getRange(i + 1, headers.indexOf('fieldNotesText') + 1).setValue(sessionData.fieldNotesText);
+      }
+      if (sessionData.fieldNotesUpdatedAt !== undefined) {
+        sessionsSheet.getRange(i + 1, headers.indexOf('fieldNotesUpdatedAt') + 1).setValue(sessionData.fieldNotesUpdatedAt);
+      }
+      if (sessionData.fieldNotesUpdatedBy !== undefined) {
+        sessionsSheet.getRange(i + 1, headers.indexOf('fieldNotesUpdatedBy') + 1).setValue(sessionData.fieldNotesUpdatedBy);
+      }
+      if (sessionData.fieldNotesLink !== undefined) {
+        sessionsSheet.getRange(i + 1, headers.indexOf('fieldNotesLink') + 1).setValue(sessionData.fieldNotesLink);
+      }
 
       logActivity(currentUser.userId, currentUser.fullName, 'UPDATE_SESSION', 'session', sessionId,
         'Updated session');
@@ -1311,6 +1352,48 @@ function updateSessionRecordings(token, sessionId, recordings) {
 function isValidRecordingLink(value) {
   if (!value) return true;
   return /^https?:\/\//i.test(value);
+}
+
+function updateSessionFieldNotes(token, sessionId, fieldNotes) {
+  const currentUser = validateSession(token);
+  if (!currentUser || (currentUser.role !== 'admin' && currentUser.role !== 'facilitator')) {
+    return { success: false, message: 'Unauthorized' };
+  }
+
+  const notesHtmlRaw = fieldNotes && fieldNotes.notesHtml ? String(fieldNotes.notesHtml) : '';
+  const notesTextRaw = fieldNotes && fieldNotes.notesText ? String(fieldNotes.notesText) : '';
+  const fieldNotesLink = fieldNotes && fieldNotes.fieldNotesLink ? String(fieldNotes.fieldNotesLink).trim() : '';
+
+  if (!isValidRecordingLink(fieldNotesLink)) {
+    return { success: false, message: 'Please enter a valid field notes link (must start with http:// or https://).' };
+  }
+
+  const notesHtml = sanitizeFieldNotesHtml(notesHtmlRaw);
+  const notesText = notesTextRaw.trim().slice(0, 20000);
+  const updatedAt = new Date().toISOString();
+
+  const result = updateSession(token, sessionId, {
+    fieldNotesHtml: notesHtml,
+    fieldNotesText: notesText,
+    fieldNotesUpdatedAt: updatedAt,
+    fieldNotesUpdatedBy: currentUser.fullName || currentUser.userId || '',
+    fieldNotesLink: fieldNotesLink
+  });
+
+  if (result.success) {
+    logActivity(currentUser.userId, currentUser.fullName, 'UPDATE_SESSION_FIELD_NOTES', 'session', sessionId,
+      'Updated session field notes');
+  }
+
+  return result;
+}
+
+function sanitizeFieldNotesHtml(html) {
+  if (!html) return '';
+  let sanitized = html.replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '');
+  sanitized = sanitized.replace(/on\w+="[^"]*"/gi, '');
+  sanitized = sanitized.replace(/on\w+='[^']*'/gi, '');
+  return sanitized.slice(0, 20000);
 }
 
 /**
@@ -1805,7 +1888,8 @@ function ensureChecklistColumns(checklistSheet) {
 function ensureStudySessionColumns(sessionsSheet) {
   const requiredHeaders = [
     'sessionId', 'rolloutId', 'sessionNumber', 'sessionDate', 'sessionName',
-    'status', 'createdAt', 'createdBy', 'goproLink', 'tascamLink', 'meetingOwlLink'
+    'status', 'createdAt', 'createdBy', 'goproLink', 'tascamLink', 'meetingOwlLink',
+    'fieldNotesHtml', 'fieldNotesText', 'fieldNotesUpdatedAt', 'fieldNotesUpdatedBy', 'fieldNotesLink'
   ];
 
   const headerRange = sessionsSheet.getRange(1, 1, 1, sessionsSheet.getLastColumn() || 1);
