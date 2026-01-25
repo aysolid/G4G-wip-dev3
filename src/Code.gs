@@ -1515,6 +1515,10 @@ function getAttendanceStatsByRollout(token, rolloutId) {
   const participantData = participantsSheet.getDataRange().getValues();
   const participantHeaders = participantData[0];
   const participants = [];
+  const participantIds = {};
+  const participantIds = {};
+  const participantIds = {};
+  const participantIds = {};
 
   for (let i = 1; i < participantData.length; i++) {
     if (participantData[i][participantHeaders.indexOf('rolloutId')] === rolloutId) {
@@ -2687,6 +2691,7 @@ function getInstrumentChecklistForRollout(token, rolloutId, instrumentNumber) {
   const checklistParticipantCol = cHeaders.indexOf('participantId');
   const statusCol = cHeaders.indexOf('status');
   const checklistIdCol = cHeaders.indexOf('checklistId');
+  const dataLinkCol = cHeaders.indexOf('dataLink');
 
   const checklistMap = {};
   for (let i = 1; i < checklistData.length; i++) {
@@ -2696,7 +2701,8 @@ function getInstrumentChecklistForRollout(token, rolloutId, instrumentNumber) {
         checklistId: checklistData[i][checklistIdCol],
         status: checklistData[i][statusCol],
         completedDate: checklistData[i][cHeaders.indexOf('completedDate')],
-        completedBy: checklistData[i][cHeaders.indexOf('completedBy')]
+        completedBy: checklistData[i][cHeaders.indexOf('completedBy')],
+        dataLink: dataLinkCol === -1 ? '' : checklistData[i][dataLinkCol]
       };
     }
   }
@@ -2716,7 +2722,8 @@ function getInstrumentChecklistForRollout(token, rolloutId, instrumentNumber) {
       status: checklistInfo.status || 'not_started',
       checklistId: checklistInfo.checklistId || '',
       completedDate: checklistInfo.completedDate || '',
-      completedBy: checklistInfo.completedBy || ''
+      completedBy: checklistInfo.completedBy || '',
+      dataLink: checklistInfo.dataLink || ''
     });
   }
 
@@ -2818,6 +2825,97 @@ function bulkUpdateInstrumentStatus(token, rolloutId, instrumentNumber, updates)
 
   logActivity(currentUser.userId, currentUser.fullName, 'BULK_UPDATE_INSTRUMENT', 'checklist', instrumentNumber,
     'Updated ' + successCount + ' ' + instrument.name + ' records for cohort ' + cohort.schoolName);
+
+  return {
+    success: errorCount === 0,
+    message: 'Updated ' + successCount + ' participants' + (errorCount > 0 ? (' (' + errorCount + ' errors)') : '')
+  };
+}
+
+/**
+ * Bulk update data links for an instrument across participants in a cohort
+ */
+function bulkUpdateInstrumentLinks(token, rolloutId, instrumentNumber, updates) {
+  const currentUser = validateSession(token);
+  if (!currentUser || currentUser.role === 'viewer') {
+    return { success: false, message: 'Unauthorized' };
+  }
+
+  const cohort = getRolloutById(rolloutId);
+  if (!cohort) {
+    return { success: false, message: 'Cohort not found' };
+  }
+
+  if (currentUser.role === 'facilitator' && currentUser.site !== 'All' && cohort.site !== currentUser.site) {
+    return { success: false, message: 'Unauthorized for this site' };
+  }
+
+  const instrument = CONFIG.INSTRUMENTS.find(inst => String(inst.number) === String(instrumentNumber));
+  if (!instrument) {
+    return { success: false, message: 'Instrument not found' };
+  }
+
+  if (!Array.isArray(updates) || updates.length === 0) {
+    return { success: false, message: 'No updates provided' };
+  }
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const participantsSheet = ss.getSheetByName('Participants');
+  const checklistSheet = ss.getSheetByName('Checklist');
+
+  if (!participantsSheet || !checklistSheet) {
+    return { success: false, message: 'Required sheets not found' };
+  }
+
+  const pData = participantsSheet.getDataRange().getValues();
+  const pHeaders = pData[0];
+  const participantsInRollout = {};
+
+  for (let i = 1; i < pData.length; i++) {
+    if (pData[i][pHeaders.indexOf('rolloutId')] === rolloutId) {
+      participantsInRollout[pData[i][pHeaders.indexOf('participantId')]] = true;
+    }
+  }
+
+  const cData = checklistSheet.getDataRange().getValues();
+  const cHeaders = cData[0];
+  const instrumentCol = cHeaders.indexOf('instrumentNumber');
+  const checklistParticipantCol = cHeaders.indexOf('participantId');
+  const checklistIdCol = cHeaders.indexOf('checklistId');
+
+  const checklistMap = {};
+  for (let i = 1; i < cData.length; i++) {
+    if (String(cData[i][instrumentCol]) === String(instrumentNumber)) {
+      const pid = cData[i][checklistParticipantCol];
+      checklistMap[pid] = cData[i][checklistIdCol];
+    }
+  }
+
+  let successCount = 0;
+  let errorCount = 0;
+
+  updates.forEach(update => {
+    if (!participantsInRollout[update.participantId]) {
+      errorCount++;
+      return;
+    }
+
+    const checklistId = checklistMap[update.participantId];
+    if (!checklistId) {
+      errorCount++;
+      return;
+    }
+
+    const result = updateChecklistItem(token, checklistId, { dataLink: update.dataLink || '' });
+    if (result.success) {
+      successCount++;
+    } else {
+      errorCount++;
+    }
+  });
+
+  logActivity(currentUser.userId, currentUser.fullName, 'BULK_UPDATE_LINKS', 'checklist', instrumentNumber,
+    'Updated ' + successCount + ' ' + instrument.name + ' links for cohort ' + cohort.schoolName);
 
   return {
     success: errorCount === 0,
@@ -4001,7 +4099,7 @@ function exportParticipantsCSV(token, filters) {
 }
 
 /**
- * Export full checklist data
+ * Export checklist summary workbook
  */
 function exportChecklistCSV(token, filters) {
   const currentUser = validateSession(token);
@@ -4023,10 +4121,11 @@ function exportChecklistCSV(token, filters) {
     return { success: false, message: 'Required sheets not found' };
   }
 
-  // Build participant map scoped to filters
+  // Build participant list scoped to filters
   const pData = participantsSheet.getDataRange().getValues();
   const pHeaders = pData[0];
-  const participantMap = {};
+  const participants = [];
+  const participantIds = {};
 
   for (let i = 1; i < pData.length; i++) {
     const pid = pData[i][pHeaders.indexOf('participantId')];
@@ -4040,47 +4139,107 @@ function exportChecklistCSV(token, filters) {
       continue;
     }
 
-    participantMap[pid] = {
-      fullName: pData[i][pHeaders.indexOf('fullName')],
-      schoolName: pData[i][pHeaders.indexOf('schoolName')],
-      completed: 0,
-      total: 0
-    };
+    participants.push({
+      participantId: pid,
+      fullName: pData[i][pHeaders.indexOf('fullName')]
+    });
+    participantIds[pid] = true;
   }
 
-  // Aggregate checklist data by participant
+  // Aggregate checklist data by participant/instrument
   const cData = checklistSheet.getDataRange().getValues();
   const cHeaders = cData[0];
+  const checklistMap = {};
 
   for (let i = 1; i < cData.length; i++) {
     const pid = cData[i][cHeaders.indexOf('participantId')];
-    if (!participantMap[pid]) continue;
+    if (!participantIds[pid]) continue;
 
-    participantMap[pid].total++;
-    if (cData[i][cHeaders.indexOf('status')] === 'completed') {
-      participantMap[pid].completed++;
-    }
+    if (!checklistMap[pid]) checklistMap[pid] = {};
+    const instNum = cData[i][cHeaders.indexOf('instrumentNumber')];
+    checklistMap[pid][String(instNum)] = cData[i][cHeaders.indexOf('status')];
   }
 
-  const headers = ['Participant Name', 'School', 'Completed Instruments', 'Incomplete Instruments', 'Completion %'];
-  let csv = headers.join(',') + '\n';
+  participants.sort((a, b) => (a.fullName || '').localeCompare(b.fullName || ''));
 
-  Object.keys(participantMap).forEach(pid => {
-    const p = participantMap[pid];
-    const incomplete = Math.max(p.total - p.completed, 0);
-    const percentage = p.total > 0 ? Math.round((p.completed / p.total) * 100) : 0;
+  const instrumentHeaders = CONFIG.INSTRUMENTS.map(inst => inst.name);
+  const headers = ['S/N', 'Name'].concat(instrumentHeaders).concat(['Completed Instruments', 'Incomplete Instruments']);
 
-    const row = [
-      '"' + (p.fullName || '').replace(/"/g, '""') + '"',
-      '"' + (p.schoolName || '').replace(/"/g, '""') + '"',
-      p.completed,
-      incomplete,
-      percentage
-    ];
-    csv += row.join(',') + '\n';
+  const spreadsheet = SpreadsheetApp.create('Checklist Export ' + new Date().toISOString());
+  const sheet = spreadsheet.getSheets()[0];
+  sheet.setName('Checklist Export');
+
+  sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+  sheet.getRange(1, 1, 1, headers.length)
+    .setFontWeight('bold')
+    .setBackground('#1d4ed8')
+    .setFontColor('white')
+    .setHorizontalAlignment('center')
+    .setWrap(true);
+
+  const totalInstruments = CONFIG.INSTRUMENTS.length;
+  const rows = participants.map((participant, index) => {
+    const statusMap = checklistMap[participant.participantId] || {};
+    let completedCount = 0;
+    const instrumentMarks = CONFIG.INSTRUMENTS.map(inst => {
+      const status = statusMap[String(inst.number)];
+      const isComplete = status === 'completed';
+      if (isComplete) completedCount++;
+      return isComplete ? '✓' : '✗';
+    });
+
+    return [index + 1, participant.fullName || ''].concat(instrumentMarks).concat([
+      completedCount,
+      Math.max(totalInstruments - completedCount, 0)
+    ]);
   });
 
-  return { success: true, csv: csv, filename: 'checklist_export_' + new Date().toISOString().split('T')[0] + '.csv' };
+  if (rows.length > 0) {
+    sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
+  }
+
+  sheet.setFrozenRows(1);
+  sheet.setFrozenColumns(2);
+  sheet.setColumnWidth(1, 50);
+  sheet.setColumnWidth(2, 200);
+  for (let col = 3; col < 3 + instrumentHeaders.length; col++) {
+    sheet.setColumnWidth(col, 90);
+  }
+  sheet.setColumnWidth(headers.length - 1, 160);
+  sheet.setColumnWidth(headers.length, 160);
+
+  if (rows.length > 0) {
+    sheet.getRange(2, 3, rows.length, instrumentHeaders.length)
+      .setHorizontalAlignment('center')
+      .setFontSize(12);
+    sheet.getRange(2, 1, rows.length, 2).setVerticalAlignment('middle');
+  }
+
+  sheet.autoResizeRows(1, Math.max(1, rows.length + 1));
+
+  const exportUrl = 'https://docs.google.com/spreadsheets/d/' + spreadsheet.getId() + '/export?format=xlsx';
+  const response = UrlFetchApp.fetch(exportUrl, {
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+    muteHttpExceptions: true
+  });
+
+  if (response.getResponseCode() !== 200) {
+    DriveApp.getFileById(spreadsheet.getId()).setTrashed(true);
+    return { success: false, message: 'Failed to export checklist report: ' + response.getContentText() };
+  }
+
+  const blob = response.getBlob().setName('checklist_export_' + new Date().toISOString().split('T')[0] + '.xlsx');
+  const base64 = Utilities.base64Encode(blob.getBytes());
+
+  DriveApp.getFileById(spreadsheet.getId()).setTrashed(true);
+
+  return {
+    success: true,
+    file: base64,
+    mimeType: MimeType.MICROSOFT_EXCEL,
+    filename: 'checklist_export_' + new Date().toISOString().split('T')[0] + '.xlsx',
+    downloadMessage: 'Checklist export downloaded'
+  };
 }
 
 /**
@@ -4619,30 +4778,21 @@ function exportSummaryReport(token, filters) {
     sheet.getRange(1, 2, instrumentStats.length + 1, 2).setNumberFormat('0%');
     sheet.autoResizeColumns(1, 3);
 
-    const ranges = [
-      { start: 2, end: Math.min(11, instrumentStats.length + 1), positionRow: 2, positionCol: 5 },
-      { start: 12, end: instrumentStats.length + 1, positionRow: 20, positionCol: 5 }
-    ];
+    const dataRange = sheet.getRange(`A2:C${instrumentStats.length + 1}`);
+    const chart = sheet.newChart()
+      .addRange(dataRange)
+      .setChartType(Charts.ChartType.COLUMN)
+      .setOption('title', `${sheetName} – Instrument Completion`)
+      .setOption('legend', { position: 'top' })
+      .setOption('isStacked', false)
+      .setOption('series', {
+        0: { color: '#10b981', labelInLegend: 'Complete' },
+        1: { color: '#ef4444', labelInLegend: 'Incomplete' }
+      })
+      .setPosition(2, 5, 0, 0)
+      .build();
 
-    ranges.forEach(range => {
-      if (range.start > range.end || range.start > instrumentStats.length + 1) return;
-      const dataRange = sheet.getRange(`A${range.start}:C${range.end}`);
-
-      const chart = sheet.newChart()
-        .addRange(dataRange)
-        .setChartType(Charts.ChartType.COLUMN)
-        .setOption('title', `${sheetName} – Instrument Completion`)
-        .setOption('legend', { position: 'top' })
-        .setOption('isStacked', false)
-        .setOption('series', {
-          0: { color: '#10b981', labelInLegend: 'Complete' },
-          1: { color: '#ef4444', labelInLegend: 'Incomplete' }
-        })
-        .setPosition(range.positionRow, range.positionCol, 0, 0)
-        .build();
-
-      sheet.insertChart(chart);
-    });
+    sheet.insertChart(chart);
   });
 
   const exportUrl = 'https://docs.google.com/spreadsheets/d/' + spreadsheet.getId() + '/export?format=xlsx';
