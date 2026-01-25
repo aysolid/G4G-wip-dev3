@@ -962,10 +962,14 @@
         </div>
 
         <div class="nav-section" id="attendanceNavSection">
-          <div class="nav-section-title">Attendance</div>
+          <div class="nav-section-title">Session Records</div>
           <a class="nav-item" onclick="showSection('attendance')">
             <span class="material-icons">how_to_reg</span>
             Mark Attendance
+          </a>
+          <a class="nav-item" onclick="showSection('sessionRecordings')">
+            <span class="material-icons">video_library</span>
+            Session Recordings
           </a>
           <a class="nav-item" onclick="showSection('attendanceReports')">
             <span class="material-icons">assessment</span>
@@ -1069,6 +1073,9 @@
 
         <!-- Attendance Reports Section -->
         <section id="attendanceReportsSection" class="hidden"></section>
+
+        <!-- Session Recordings Section -->
+        <section id="sessionRecordingsSection" class="hidden"></section>
 
         <!-- Cohorts Section -->
         <section id="cohortsSection" class="hidden"></section>
@@ -1240,7 +1247,7 @@
     // ============================================
     function showSection(section) {
       // Hide all sections
-      const sections = ['dashboard', 'participants', 'enroll', 'attendance', 'attendanceReports', 'cohorts', 'users', 'reports', 'exports', 'settings', 'participantDetail'];
+      const sections = ['dashboard', 'participants', 'enroll', 'attendance', 'sessionRecordings', 'attendanceReports', 'cohorts', 'users', 'reports', 'exports', 'settings', 'participantDetail'];
       sections.forEach(s => {
         const el = document.getElementById(s + 'Section');
         if (el) el.classList.add('hidden');
@@ -1281,6 +1288,7 @@
         participants: 'Participants',
         enroll: 'Enroll Participant',
         attendance: 'Mark Attendance',
+        sessionRecordings: 'Session Recordings',
         attendanceReports: 'Attendance Reports',
         cohorts: 'Study Cohorts',
         users: 'User Management',
@@ -1303,6 +1311,9 @@
           break;
         case 'attendance':
           loadAttendance();
+          break;
+        case 'sessionRecordings':
+          loadSessionRecordings();
           break;
         case 'attendanceReports':
           loadAttendanceReports();
@@ -4744,6 +4755,145 @@
           </div>
         `;
       });
+    }
+
+    function loadSessionRecordings() {
+      const section = document.getElementById('sessionRecordingsSection');
+
+      if (currentRolloutFilter === 'All') {
+        section.innerHTML = `
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">
+                <span class="material-icons">video_library</span>
+                Session Recordings
+              </h3>
+            </div>
+            <div class="card-body">
+              <div class="empty-state">
+                <span class="material-icons">filter_alt</span>
+                <h3>Please select a specific cohort</h3>
+                <p>Use the cohort filter at the top right to select a specific study cohort, then you can add recording links.</p>
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      section.innerHTML = `
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">
+              <span class="material-icons">video_library</span>
+              Session Recordings
+            </h3>
+          </div>
+          <div class="card-body" id="sessionRecordingsBody">
+            <div class="loading">
+              <div class="spinner"></div>
+              <p>Loading sessions...</p>
+            </div>
+          </div>
+        </div>
+      `;
+
+      google.script.run
+        .withSuccessHandler(function(result) {
+          if (!result || !result.success) {
+            document.getElementById('sessionRecordingsBody').innerHTML = `
+              <div class="empty-state">
+                <span class="material-icons">error</span>
+                <h3>${result && result.message ? result.message : 'Unable to load sessions'}</h3>
+              </div>
+            `;
+            return;
+          }
+          renderSessionRecordingsInterface(result.sessions || []);
+        })
+        .withFailureHandler(function(error) {
+          handleError(error);
+          document.getElementById('sessionRecordingsBody').innerHTML = `
+            <div class="empty-state">
+              <span class="material-icons">error</span>
+              <h3>Unable to load sessions</h3>
+            </div>
+          `;
+        })
+        .getSessionsByRollout(sessionToken, currentRolloutFilter);
+    }
+
+    function renderSessionRecordingsInterface(sessions) {
+      const container = document.getElementById('sessionRecordingsBody');
+      if (!container) return;
+
+      if (sessions.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <span class="material-icons">event_busy</span>
+            <h3>No sessions configured</h3>
+            <p>This cohort doesn't have any sessions set up yet. Sessions are created when you create the cohort.</p>
+          </div>
+        `;
+        return;
+      }
+
+      sessions.sort((a, b) => a.sessionNumber - b.sessionNumber);
+
+      container.innerHTML = `
+        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+          ${sessions.map(session => {
+            const sessionDate = session.sessionDate ? formatDate(session.sessionDate) : 'Date not set';
+            return `
+              <div style="padding: 0.75rem; border: 1px solid var(--gray-200); border-radius: var(--border-radius); background: white;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem;">
+                  <div>
+                    <div style="font-weight: 600;">${escapeHtml(session.sessionName || 'Session ' + session.sessionNumber)}</div>
+                    <div style="font-size: 0.85rem; color: var(--gray-500);">${sessionDate}</div>
+                  </div>
+                  <button class="btn btn-sm btn-primary" onclick="saveSessionRecordingsFromSection('${session.sessionId}')">
+                    <span class="material-icons">save</span>
+                    Save Links
+                  </button>
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.5rem;">
+                  <input type="url" class="form-input" id="sessionRecordGopro_${session.sessionId}" placeholder="GoPro recording link" value="${escapeHtml(session.goproLink || '')}">
+                  <input type="url" class="form-input" id="sessionRecordTascam_${session.sessionId}" placeholder="Tascam recording link" value="${escapeHtml(session.tascamLink || '')}">
+                  <input type="url" class="form-input" id="sessionRecordOwl_${session.sessionId}" placeholder="Meeting Owl recording link" value="${escapeHtml(session.meetingOwlLink || '')}">
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function saveSessionRecordingsFromSection(sessionId) {
+      if (currentUser.role === 'viewer') {
+        showToast('Only administrators and facilitators can update recording links', 'error');
+        return;
+      }
+
+      const goproInput = document.getElementById(`sessionRecordGopro_${sessionId}`);
+      const tascamInput = document.getElementById(`sessionRecordTascam_${sessionId}`);
+      const owlInput = document.getElementById(`sessionRecordOwl_${sessionId}`);
+
+      const payload = {
+        goproLink: goproInput ? goproInput.value.trim() : '',
+        tascamLink: tascamInput ? tascamInput.value.trim() : '',
+        meetingOwlLink: owlInput ? owlInput.value.trim() : ''
+      };
+
+      google.script.run
+        .withSuccessHandler(function(result) {
+          if (result.success) {
+            showToast('Session recordings updated', 'success');
+          } else {
+            showToast(result.message || 'Unable to update recordings', 'error');
+          }
+        })
+        .withFailureHandler(handleError)
+        .updateSessionRecordings(sessionToken, sessionId, payload);
     }
 
     function renderAttendanceInterfaceInline(rolloutId, sessions, participants) {
