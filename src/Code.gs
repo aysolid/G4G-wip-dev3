@@ -4713,30 +4713,21 @@ function exportSummaryReport(token, filters) {
     sheet.getRange(1, 2, instrumentStats.length + 1, 2).setNumberFormat('0%');
     sheet.autoResizeColumns(1, 3);
 
-    const ranges = [
-      { start: 2, end: Math.min(11, instrumentStats.length + 1), positionRow: 2, positionCol: 5 },
-      { start: 12, end: instrumentStats.length + 1, positionRow: 20, positionCol: 5 }
-    ];
+    const dataRange = sheet.getRange(`A2:C${instrumentStats.length + 1}`);
+    const chart = sheet.newChart()
+      .addRange(dataRange)
+      .setChartType(Charts.ChartType.COLUMN)
+      .setOption('title', `${sheetName} – Instrument Completion`)
+      .setOption('legend', { position: 'top' })
+      .setOption('isStacked', false)
+      .setOption('series', {
+        0: { color: '#10b981', labelInLegend: 'Complete' },
+        1: { color: '#ef4444', labelInLegend: 'Incomplete' }
+      })
+      .setPosition(2, 5, 0, 0)
+      .build();
 
-    ranges.forEach(range => {
-      if (range.start > range.end || range.start > instrumentStats.length + 1) return;
-      const dataRange = sheet.getRange(`A${range.start}:C${range.end}`);
-
-      const chart = sheet.newChart()
-        .addRange(dataRange)
-        .setChartType(Charts.ChartType.COLUMN)
-        .setOption('title', `${sheetName} – Instrument Completion`)
-        .setOption('legend', { position: 'top' })
-        .setOption('isStacked', false)
-        .setOption('series', {
-          0: { color: '#10b981', labelInLegend: 'Complete' },
-          1: { color: '#ef4444', labelInLegend: 'Incomplete' }
-        })
-        .setPosition(range.positionRow, range.positionCol, 0, 0)
-        .build();
-
-      sheet.insertChart(chart);
-    });
+    sheet.insertChart(chart);
   });
 
   const exportUrl = 'https://docs.google.com/spreadsheets/d/' + spreadsheet.getId() + '/export?format=xlsx';
