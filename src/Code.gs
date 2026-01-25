@@ -4203,10 +4203,11 @@ function exportChecklistCSV(token, filters) {
   sheet.setColumnWidth(1, 50);
   sheet.setColumnWidth(2, 200);
   for (let col = 3; col < 3 + instrumentHeaders.length; col++) {
-    sheet.setColumnWidth(col, 90);
+    sheet.setColumnWidth(col, 140);
   }
   sheet.setColumnWidth(headers.length - 1, 160);
   sheet.setColumnWidth(headers.length, 160);
+  sheet.setRowHeight(1, 90);
 
   if (rows.length > 0) {
     sheet.getRange(2, 3, rows.length, instrumentHeaders.length)
