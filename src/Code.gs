@@ -4084,6 +4084,289 @@ function exportChecklistCSV(token, filters) {
 }
 
 /**
+ * Export protocol links + session artifacts workbook
+ */
+function exportLinksAndArtifacts(token, filters) {
+  const currentUser = validateSession(token);
+  if (!currentUser) {
+    return { success: false, message: 'Unauthorized' };
+  }
+
+  // Enforce facilitator site scope
+  if (currentUser.role === 'facilitator' && currentUser.site !== 'All') {
+    filters = filters || {};
+    filters.site = currentUser.site;
+  }
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const participantsSheet = ss.getSheetByName('Participants');
+  const checklistSheet = ss.getSheetByName('Checklist');
+  const rolloutsSheet = ss.getSheetByName('StudyRollouts');
+  const sessionsSheet = ss.getSheetByName('StudySessions');
+
+  if (!participantsSheet || !checklistSheet || !rolloutsSheet || !sessionsSheet) {
+    return { success: false, message: 'Required sheets not found' };
+  }
+
+  const excludedNames = [
+    'consent form',
+    'assent form / pre-test',
+    'post-test',
+    'participant feedback survey',
+    'parent satisfaction survey'
+  ];
+  const protocolItems = CONFIG.INSTRUMENTS.filter(inst => !excludedNames.includes(String(inst.name).toLowerCase()));
+
+  const rolloutsData = rolloutsSheet.getDataRange().getValues();
+  const rolloutsHeaders = rolloutsData[0];
+  const rolloutEntries = [];
+  const rolloutLookup = {};
+
+  for (let i = 1; i < rolloutsData.length; i++) {
+    const rolloutId = rolloutsData[i][rolloutsHeaders.indexOf('rolloutId')];
+    const rolloutSite = rolloutsData[i][rolloutsHeaders.indexOf('site')];
+
+    if (filters && filters.site && filters.site !== 'All' && rolloutSite !== filters.site) continue;
+    if (filters && filters.rolloutId && filters.rolloutId !== 'All' && rolloutId !== filters.rolloutId) continue;
+
+    const entry = {
+      rolloutId: rolloutId,
+      site: rolloutSite,
+      schoolName: rolloutsData[i][rolloutsHeaders.indexOf('schoolName')],
+      period: rolloutsData[i][rolloutsHeaders.indexOf('period')],
+      year: rolloutsData[i][rolloutsHeaders.indexOf('year')]
+    };
+    rolloutEntries.push(entry);
+    rolloutLookup[rolloutId] = entry;
+  }
+
+  const participantsData = participantsSheet.getDataRange().getValues();
+  const participantsHeaders = participantsData[0];
+  const participants = [];
+  const participantIds = {};
+
+  for (let i = 1; i < participantsData.length; i++) {
+    const rolloutId = participantsData[i][participantsHeaders.indexOf('rolloutId')];
+    if (!rolloutLookup[rolloutId]) continue;
+
+    const participantId = participantsData[i][participantsHeaders.indexOf('participantId')];
+    participants.push({
+      participantId: participantId,
+      fullName: participantsData[i][participantsHeaders.indexOf('fullName')],
+      site: participantsData[i][participantsHeaders.indexOf('site')],
+      rolloutId: rolloutId
+    });
+    participantIds[participantId] = true;
+  }
+
+  const checklistData = checklistSheet.getDataRange().getValues();
+  const checklistHeaders = checklistData[0];
+  const checklistMap = {};
+
+  for (let i = 1; i < checklistData.length; i++) {
+    const participantId = checklistData[i][checklistHeaders.indexOf('participantId')];
+    if (!participantIds[participantId]) continue;
+    const instrumentNumber = checklistData[i][checklistHeaders.indexOf('instrumentNumber')];
+    const dataLink = checklistData[i][checklistHeaders.indexOf('dataLink')];
+
+    if (!checklistMap[participantId]) {
+      checklistMap[participantId] = {};
+    }
+    checklistMap[participantId][String(instrumentNumber)] = dataLink || '';
+  }
+
+  const sessionsData = sessionsSheet.getDataRange().getValues();
+  const sessionsHeaders = sessionsData[0];
+  const sessionsByRollout = {};
+  const goproIndex = sessionsHeaders.indexOf('goproLink');
+  const tascamIndex = sessionsHeaders.indexOf('tascamLink');
+  const owlIndex = sessionsHeaders.indexOf('meetingOwlLink');
+  const fieldNotesIndex = sessionsHeaders.indexOf('fieldNotesLink');
+
+  for (let i = 1; i < sessionsData.length; i++) {
+    const rolloutId = sessionsData[i][sessionsHeaders.indexOf('rolloutId')];
+    if (!rolloutLookup[rolloutId]) continue;
+    const sessionNumber = Number(sessionsData[i][sessionsHeaders.indexOf('sessionNumber')]) || 0;
+    if (!sessionsByRollout[rolloutId]) sessionsByRollout[rolloutId] = {};
+    if (!sessionNumber) continue;
+    sessionsByRollout[rolloutId][String(sessionNumber)] = {
+      goproLink: goproIndex >= 0 ? sessionsData[i][goproIndex] : '',
+      tascamLink: tascamIndex >= 0 ? sessionsData[i][tascamIndex] : '',
+      meetingOwlLink: owlIndex >= 0 ? sessionsData[i][owlIndex] : '',
+      fieldNotesLink: fieldNotesIndex >= 0 ? sessionsData[i][fieldNotesIndex] : ''
+    };
+  }
+
+  const maxSessionCount = rolloutEntries.reduce((max, rollout) => {
+    const sessions = sessionsByRollout[rollout.rolloutId] || {};
+    const sessionNumbers = Object.keys(sessions).map(val => Number(val) || 0);
+    const maxForRollout = sessionNumbers.length ? Math.max.apply(null, sessionNumbers) : 0;
+    return Math.max(max, maxForRollout);
+  }, 0);
+
+  const exportDate = new Date();
+  const spreadsheet = SpreadsheetApp.create('Links and Artifacts Export ' + exportDate.toISOString());
+  const protocolSheet = spreadsheet.getSheets()[0];
+  protocolSheet.setName('Participant Protocol Links');
+
+  const protocolHeaders = ['Participant Name', 'Site', 'Cohort'].concat(protocolItems.map(inst => inst.name));
+  protocolSheet.getRange(1, 1, 1, protocolHeaders.length).setValues([protocolHeaders]);
+  protocolSheet.getRange(1, 1, 1, protocolHeaders.length)
+    .setFontWeight('bold')
+    .setBackground('#1d4ed8')
+    .setFontColor('#ffffff')
+    .setHorizontalAlignment('center');
+
+  participants.sort((a, b) => (a.fullName || '').localeCompare(b.fullName || ''));
+
+  const protocolRows = participants.map(participant => {
+    const cohort = rolloutLookup[participant.rolloutId];
+    const cohortLabel = cohort
+      ? `${cohort.schoolName || 'Cohort'} (${cohort.period || ''} ${cohort.year || ''})`.replace(/\s+/g, ' ').trim()
+      : '';
+    const linkMap = checklistMap[participant.participantId] || {};
+    const links = protocolItems.map(inst => buildHyperlinkFormula(linkMap[String(inst.number)]));
+    return [participant.fullName || '', participant.site || '', cohortLabel].concat(links);
+  });
+
+  if (protocolRows.length > 0) {
+    protocolSheet.getRange(2, 1, protocolRows.length, protocolHeaders.length).setValues(protocolRows);
+    protocolSheet.getRange(2, 1, protocolRows.length, 3).setHorizontalAlignment('left');
+  }
+
+  protocolSheet.setFrozenRows(1);
+  protocolSheet.getRange(1, 1, 1, protocolHeaders.length).createFilter();
+  protocolSheet.setColumnWidth(1, 200);
+  protocolSheet.setColumnWidth(2, 110);
+  protocolSheet.setColumnWidth(3, 220);
+  for (let col = 4; col <= protocolHeaders.length; col++) {
+    protocolSheet.setColumnWidth(col, 150);
+  }
+
+  const artifactsSheet = spreadsheet.insertSheet('Session Artifacts (Recordings + Field Notes)');
+  const artifactHeaders = ['No.', 'Participant Name', 'Cohort/Rollout'];
+  for (let i = 1; i <= maxSessionCount; i++) {
+    artifactHeaders.push(
+      `Session ${i} GoPro Recordings`,
+      `Session ${i} Tascam Recording`,
+      `Session ${i} Meeting Owl Recording`,
+      `Session ${i} Field Note`
+    );
+  }
+
+  artifactsSheet.getRange(1, 1, 1, artifactHeaders.length).setValues([artifactHeaders]);
+  artifactsSheet.getRange(1, 1, 1, artifactHeaders.length)
+    .setFontWeight('bold')
+    .setBackground('#bbf7d0')
+    .setHorizontalAlignment('center');
+
+  const participantsSorted = participants.slice().sort((a, b) => {
+    const cohortA = rolloutLookup[a.rolloutId];
+    const cohortB = rolloutLookup[b.rolloutId];
+    const labelA = cohortA
+      ? `${cohortA.schoolName || 'Cohort'} (${cohortA.period || ''} ${cohortA.year || ''})`.replace(/\s+/g, ' ').trim()
+      : '';
+    const labelB = cohortB
+      ? `${cohortB.schoolName || 'Cohort'} (${cohortB.period || ''} ${cohortB.year || ''})`.replace(/\s+/g, ' ').trim()
+      : '';
+    const cohortCompare = labelA.localeCompare(labelB);
+    if (cohortCompare !== 0) return cohortCompare;
+    return (a.fullName || '').localeCompare(b.fullName || '');
+  });
+
+  const artifactRows = participantsSorted.map((participant, index) => {
+    const cohort = rolloutLookup[participant.rolloutId];
+    const cohortLabel = cohort
+      ? `${cohort.schoolName || 'Cohort'} (${cohort.period || ''} ${cohort.year || ''})`.replace(/\s+/g, ' ').trim()
+      : '';
+    const sessionLinks = [];
+    for (let i = 1; i <= maxSessionCount; i++) {
+      const sessionData = (sessionsByRollout[participant.rolloutId] || {})[String(i)] || {};
+      sessionLinks.push(
+        buildHyperlinkFormula(sessionData.goproLink),
+        buildHyperlinkFormula(sessionData.tascamLink),
+        buildHyperlinkFormula(sessionData.meetingOwlLink),
+        buildHyperlinkFormula(sessionData.fieldNotesLink)
+      );
+    }
+    return [index + 1, participant.fullName || '', cohortLabel].concat(sessionLinks);
+  });
+
+  if (artifactRows.length > 0) {
+    artifactsSheet.getRange(2, 1, artifactRows.length, artifactHeaders.length).setValues(artifactRows);
+  }
+
+  artifactsSheet.setFrozenRows(1);
+  artifactsSheet.getRange(1, 1, 1, artifactHeaders.length).createFilter();
+  artifactsSheet.setColumnWidth(1, 50);
+  artifactsSheet.setColumnWidth(2, 200);
+  artifactsSheet.setColumnWidth(3, 240);
+  for (let col = 4; col <= artifactHeaders.length; col++) {
+    artifactsSheet.setColumnWidth(col, 150);
+  }
+  if (artifactRows.length > 0) {
+    artifactsSheet.getRange(2, 1, artifactRows.length, 1).setHorizontalAlignment('center');
+    artifactsSheet.getRange(2, 3, artifactRows.length, 1).setHorizontalAlignment('center');
+  }
+
+  if (artifactRows.length > 0) {
+    const cohortColumn = 3;
+    let startRow = 2;
+    let currentLabel = artifactRows[0][2];
+    for (let i = 0; i < artifactRows.length; i++) {
+      const rowLabel = artifactRows[i][2];
+      if (rowLabel !== currentLabel) {
+        const blockSize = i + 1 - startRow;
+        if (blockSize > 1) {
+          artifactsSheet.getRange(startRow, cohortColumn, blockSize, 1).mergeVertically();
+        }
+        startRow = i + 2;
+        currentLabel = rowLabel;
+      }
+    }
+    const finalBlockSize = artifactRows.length + 2 - startRow;
+    if (finalBlockSize > 1) {
+      artifactsSheet.getRange(startRow, cohortColumn, finalBlockSize, 1).mergeVertically();
+    }
+    artifactsSheet.getRange(2, cohortColumn, artifactRows.length, 1)
+      .setVerticalAlignment('middle')
+      .setHorizontalAlignment('center');
+  }
+
+  const exportUrl = 'https://docs.google.com/spreadsheets/d/' + spreadsheet.getId() + '/export?format=xlsx';
+  const response = UrlFetchApp.fetch(exportUrl, {
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+    muteHttpExceptions: true
+  });
+
+  if (response.getResponseCode() !== 200) {
+    DriveApp.getFileById(spreadsheet.getId()).setTrashed(true);
+    return { success: false, message: 'Failed to export links and artifacts: ' + response.getContentText() };
+  }
+
+  const blob = response.getBlob().setName('links_and_artifacts_export_' + exportDate.toISOString().split('T')[0] + '.xlsx');
+  const base64 = Utilities.base64Encode(blob.getBytes());
+
+  DriveApp.getFileById(spreadsheet.getId()).setTrashed(true);
+
+  return {
+    success: true,
+    file: base64,
+    mimeType: MimeType.MICROSOFT_EXCEL,
+    filename: 'links_and_artifacts_export_' + exportDate.toISOString().split('T')[0] + '.xlsx',
+    downloadMessage: 'Links and artifacts export downloaded'
+  };
+}
+
+function buildHyperlinkFormula(url) {
+  if (!url) return '';
+  const trimmed = String(url).trim();
+  if (!/^https?:\/\//i.test(trimmed)) return '';
+  const safeUrl = trimmed.replace(/"/g, '""');
+  return `=HYPERLINK("${safeUrl}","Open")`;
+}
+
+/**
  * Export attendance data to CSV format
  */
 function exportAttendanceCSV(token, filters) {
