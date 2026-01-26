@@ -1378,41 +1378,14 @@
 
       google.script.run
         .withSuccessHandler(renderDashboard)
-        .withFailureHandler(function(error) {
-          handleError(error);
-          document.getElementById('dashboardLoading').classList.add('hidden');
-          document.getElementById('dashboardContent').classList.remove('hidden');
-          document.getElementById('dashboardContent').innerHTML = `
-            <div class="empty-state">
-              <span class="material-icons">error</span>
-              <h3>Unable to load dashboard</h3>
-              <p>Please refresh the page or try again later.</p>
-            </div>
-          `;
-        })
+        .withFailureHandler(handleError)
         .getDashboardStats(sessionToken, currentSiteFilter, currentRolloutFilter);
     }
 
     function renderDashboard(stats) {
-      const safeStats = Object.assign({
-        totalParticipants: 0,
-        activeParticipants: 0,
-        completedParticipants: 0,
-        withdrawnParticipants: 0,
-        ugaParticipants: 0,
-        missouriParticipants: 0,
-        activeRollouts: 0,
-        overallCompletion: 0,
-        instrumentStats: []
-      }, stats || {});
-
       document.getElementById('dashboardLoading').classList.add('hidden');
       document.getElementById('dashboardContent').classList.remove('hidden');
-      const participantCount = document.getElementById('participantCount');
-      if (participantCount) {
-        participantCount.textContent = safeStats.totalParticipants;
-      }
-      const instrumentStats = Array.isArray(safeStats.instrumentStats) ? safeStats.instrumentStats : [];
+      document.getElementById('participantCount').textContent = stats.totalParticipants;
 
       const dashboardHtml = `
         <!-- Quick Actions (for Admin/Facilitator) -->
@@ -1457,41 +1430,41 @@
         <div class="stats-grid">
           <div class="stat-card">
             <div class="stat-card-header">
-            <div class="stat-card-icon">
-              <span class="material-icons">groups</span>
+              <div class="stat-card-icon">
+                <span class="material-icons">groups</span>
+              </div>
             </div>
+            <div class="stat-value">${stats.totalParticipants}</div>
+            <div class="stat-label">Total Participants</div>
           </div>
-          <div class="stat-value">${safeStats.totalParticipants}</div>
-          <div class="stat-label">Total Participants</div>
-        </div>
-        <div class="stat-card success">
-          <div class="stat-card-header">
-            <div class="stat-card-icon">
-              <span class="material-icons">person</span>
+          <div class="stat-card success">
+            <div class="stat-card-header">
+              <div class="stat-card-icon">
+                <span class="material-icons">person</span>
+              </div>
             </div>
+            <div class="stat-value">${stats.activeParticipants}</div>
+            <div class="stat-label">Active</div>
           </div>
-          <div class="stat-value">${safeStats.activeParticipants}</div>
-          <div class="stat-label">Active</div>
-        </div>
-        <div class="stat-card info">
-          <div class="stat-card-header">
-            <div class="stat-card-icon">
-              <span class="material-icons">trending_up</span>
+          <div class="stat-card info">
+            <div class="stat-card-header">
+              <div class="stat-card-icon">
+                <span class="material-icons">trending_up</span>
+              </div>
             </div>
+            <div class="stat-value">${stats.overallCompletion}%</div>
+            <div class="stat-label">Avg Completion</div>
           </div>
-          <div class="stat-value">${safeStats.overallCompletion}%</div>
-          <div class="stat-label">Avg Completion</div>
-        </div>
-        <div class="stat-card warning">
-          <div class="stat-card-header">
-            <div class="stat-card-icon">
-              <span class="material-icons">event</span>
+          <div class="stat-card warning">
+            <div class="stat-card-header">
+              <div class="stat-card-icon">
+                <span class="material-icons">event</span>
+              </div>
             </div>
+            <div class="stat-value">${stats.activeRollouts}</div>
+            <div class="stat-label">Active Cohorts</div>
           </div>
-          <div class="stat-value">${safeStats.activeRollouts}</div>
-          <div class="stat-label">Active Cohorts</div>
         </div>
-      </div>
 
         <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem;">
           <!-- Instrument Progress -->
@@ -1500,11 +1473,11 @@
               <h3 class="card-title">
                 <span class="material-icons">checklist</span>
                 Protocol Checklist Progress
-          </h3>
-        </div>
-        <div class="card-body">
-          <div style="max-height: 400px; overflow-y: auto;">
-                ${instrumentStats.map(inst => `
+              </h3>
+            </div>
+            <div class="card-body">
+              <div style="max-height: 400px; overflow-y: auto;">
+                ${stats.instrumentStats.map(inst => `
                   <div style="display: flex; align-items: center; padding: 0.5rem 0; gap: 1rem; border-bottom: 1px solid var(--gray-100);">
                     <span style="width: 24px; height: 24px; background: var(--gray-100); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 600; color: var(--gray-600);">${inst.number}</span>
                     <span style="flex: 1; font-size: 0.875rem; color: var(--gray-700);">${inst.name}</span>
@@ -1534,11 +1507,11 @@
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                   <div style="text-align: center; padding: 1rem; background: rgba(186, 12, 47, 0.05); border-radius: var(--border-radius); border: 1px solid rgba(186, 12, 47, 0.2);">
                     <div style="font-size: 0.875rem; font-weight: 600; color: var(--gray-700); margin-bottom: 0.25rem;">UGA</div>
-                    <div style="font-size: 1.75rem; font-weight: 700; color: var(--uga-color);">${safeStats.ugaParticipants}</div>
+                    <div style="font-size: 1.75rem; font-weight: 700; color: var(--uga-color);">${stats.ugaParticipants}</div>
                   </div>
                   <div style="text-align: center; padding: 1rem; background: rgba(241, 184, 45, 0.05); border-radius: var(--border-radius); border: 1px solid rgba(241, 184, 45, 0.2);">
                     <div style="font-size: 0.875rem; font-weight: 600; color: var(--gray-700); margin-bottom: 0.25rem;">Missouri</div>
-                    <div style="font-size: 1.75rem; font-weight: 700; color: #b8860b;">${safeStats.missouriParticipants}</div>
+                    <div style="font-size: 1.75rem; font-weight: 700; color: #b8860b;">${stats.missouriParticipants}</div>
                   </div>
                 </div>
               </div>
@@ -1555,15 +1528,15 @@
                 <div style="display: flex; flex-direction: column; gap: 0.75rem;">
                   <div style="display: flex; justify-content: space-between; align-items: center;">
                     <span class="badge badge-success">Active</span>
-                    <span style="font-weight: 600;">${safeStats.activeParticipants}</span>
+                    <span style="font-weight: 600;">${stats.activeParticipants}</span>
                   </div>
                   <div style="display: flex; justify-content: space-between; align-items: center;">
                     <span class="badge badge-info">Completed</span>
-                    <span style="font-weight: 600;">${safeStats.completedParticipants}</span>
+                    <span style="font-weight: 600;">${stats.completedParticipants}</span>
                   </div>
                   <div style="display: flex; justify-content: space-between; align-items: center;">
                     <span class="badge badge-warning">Withdrawn</span>
-                    <span style="font-weight: 600;">${safeStats.withdrawnParticipants}</span>
+                    <span style="font-weight: 600;">${stats.withdrawnParticipants}</span>
                   </div>
                 </div>
               </div>
