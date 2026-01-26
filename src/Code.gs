@@ -1681,6 +1681,8 @@ function getAttendanceStatsByRollout(token, rolloutId) {
   const participantData = participantsSheet.getDataRange().getValues();
   const participantHeaders = participantData[0];
   const participants = [];
+  const participantIds = {};
+
 
   for (let i = 1; i < participantData.length; i++) {
     if (participantData[i][participantHeaders.indexOf('rolloutId')] === rolloutId) {
