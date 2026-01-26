@@ -962,10 +962,18 @@
         </div>
 
         <div class="nav-section" id="attendanceNavSection">
-          <div class="nav-section-title">Attendance</div>
+          <div class="nav-section-title">Session Records</div>
           <a class="nav-item" onclick="showSection('attendance')">
             <span class="material-icons">how_to_reg</span>
             Mark Attendance
+          </a>
+          <a class="nav-item" onclick="showSection('sessionRecordings')">
+            <span class="material-icons">video_library</span>
+            Session Recordings
+          </a>
+          <a class="nav-item" onclick="showSection('fieldNotes')">
+            <span class="material-icons">edit_note</span>
+            Field Notes
           </a>
           <a class="nav-item" onclick="showSection('attendanceReports')">
             <span class="material-icons">assessment</span>
@@ -1070,6 +1078,12 @@
         <!-- Attendance Reports Section -->
         <section id="attendanceReportsSection" class="hidden"></section>
 
+        <!-- Session Recordings Section -->
+        <section id="sessionRecordingsSection" class="hidden"></section>
+
+        <!-- Field Notes Section -->
+        <section id="fieldNotesSection" class="hidden"></section>
+
         <!-- Cohorts Section -->
         <section id="cohortsSection" class="hidden"></section>
 
@@ -1117,6 +1131,7 @@
     let availableRollouts = [];
     let appConfig = null;
     let batchChecklistState = { participants: [], instrumentNumber: null, rolloutId: null, instrumentName: '' };
+    let batchLinkState = { participants: [], instrumentNumber: null, rolloutId: null, instrumentName: '' };
     let batchEnrollmentUpload = null;
     let batchEnrollmentResult = null;
     let instrumentStatsLookup = {};
@@ -1239,7 +1254,7 @@
     // ============================================
     function showSection(section) {
       // Hide all sections
-      const sections = ['dashboard', 'participants', 'enroll', 'attendance', 'attendanceReports', 'cohorts', 'users', 'reports', 'exports', 'settings', 'participantDetail'];
+      const sections = ['dashboard', 'participants', 'enroll', 'attendance', 'sessionRecordings', 'fieldNotes', 'attendanceReports', 'cohorts', 'users', 'reports', 'exports', 'settings', 'participantDetail'];
       sections.forEach(s => {
         const el = document.getElementById(s + 'Section');
         if (el) el.classList.add('hidden');
@@ -1280,6 +1295,8 @@
         participants: 'Participants',
         enroll: 'Enroll Participant',
         attendance: 'Mark Attendance',
+        sessionRecordings: 'Session Recordings',
+        fieldNotes: 'Field Notes',
         attendanceReports: 'Attendance Reports',
         cohorts: 'Study Cohorts',
         users: 'User Management',
@@ -1302,6 +1319,12 @@
           break;
         case 'attendance':
           loadAttendance();
+          break;
+        case 'sessionRecordings':
+          loadSessionRecordings();
+          break;
+        case 'fieldNotes':
+          loadFieldNotes();
           break;
         case 'attendanceReports':
           loadAttendanceReports();
@@ -1561,6 +1584,10 @@
               <button class="btn btn-secondary" onclick="openBatchChecklistModal()">
                 <span class="material-icons">playlist_add_check</span>
                 Batch Checklist Update
+              </button>
+              <button class="btn btn-secondary" onclick="openBatchLinkModal()">
+                <span class="material-icons">insert_link</span>
+                Batch Link Update
               </button>
               <button class="btn btn-primary" onclick="showSection('enroll')">
                 <span class="material-icons">add</span>
@@ -2717,6 +2744,285 @@
         .bulkUpdateInstrumentStatus(sessionToken, batchChecklistState.rolloutId, batchChecklistState.instrumentNumber, updates);
     }
 
+    function openBatchLinkModal() {
+      if (currentUser.role === 'viewer') {
+        showToast('Only administrators and facilitators can update links', 'error');
+        return;
+      }
+
+      const instruments = (appConfig && appConfig.instruments) ? appConfig.instruments : [];
+      if (!instruments.length) {
+        showToast('Instruments not loaded yet. Please try again.', 'error');
+        return;
+      }
+
+      const instrumentOptions = instruments
+        .map(inst => `<option value="${inst.number}">${inst.number}. ${inst.name}</option>`)
+        .join('');
+
+      const rolloutOptions = (availableRollouts || [])
+        .filter(r => r.status === 'active')
+        .map(r => {
+          const label = `${r.schoolName} (${r.period} ${r.year}) - ${r.site}`;
+          const selected = currentRolloutFilter !== 'All' && currentRolloutFilter === r.rolloutId ? 'selected' : '';
+          return `<option value="${r.rolloutId}" ${selected}>${label}</option>`;
+        })
+        .join('');
+
+      batchLinkState = { participants: [], instrumentNumber: null, rolloutId: null, instrumentName: '' };
+
+      document.getElementById('modalTitle').textContent = 'Batch Link Update';
+      document.getElementById('modalBody').innerHTML = `
+        <div class="form-row">
+          <div class="form-group" style="flex: 1;">
+            <label class="form-label">Protocol Item</label>
+            <select class="form-select" id="batchLinkInstrumentSelect">
+              <option value="">-- Choose protocol item --</option>
+              ${instrumentOptions}
+            </select>
+          </div>
+          <div class="form-group" style="flex: 1;">
+            <label class="form-label">Cohort</label>
+            <select class="form-select" id="batchLinkRolloutSelect">
+              <option value="">-- Choose cohort --</option>
+              ${rolloutOptions || '<option value="" disabled>No active cohorts found</option>'}
+            </select>
+          </div>
+        </div>
+        <div class="card" style="margin-top: 1rem;">
+          <div class="card-body" id="batchLinkResults">
+            <div class="empty-state">
+              <span class="material-icons">insert_link</span>
+              <h3>Select a protocol item and cohort to load participants.</h3>
+              <p>Paste links for each participant and apply them in one batch.</p>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('modalFooter').innerHTML = `
+        <button class="btn btn-secondary" onclick="closeModal()">Close</button>
+        <button class="btn btn-primary" type="button" onclick="loadBatchLinkParticipants()">
+          <span class="material-icons">refresh</span>
+          Load Participants
+        </button>
+      `;
+      openModal();
+    }
+
+    function loadBatchLinkParticipants() {
+      const instrumentSelect = document.getElementById('batchLinkInstrumentSelect');
+      const rolloutSelect = document.getElementById('batchLinkRolloutSelect');
+      const instrumentNumber = instrumentSelect ? instrumentSelect.value : '';
+      const rolloutId = rolloutSelect ? rolloutSelect.value : '';
+      const results = document.getElementById('batchLinkResults');
+
+      if (!instrumentNumber || !rolloutId) {
+        showToast('Select a protocol item and cohort first', 'error');
+        return;
+      }
+
+      if (results) {
+        results.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+      }
+
+      google.script.run
+        .withSuccessHandler(function(result) {
+          if (result.success) {
+            batchLinkState = {
+              participants: result.participants || [],
+              instrumentNumber: instrumentNumber,
+              rolloutId: rolloutId,
+              instrumentName: result.instrumentName || '',
+              selections: {}
+            };
+            renderBatchLinkResults(result);
+          } else if (results) {
+            results.innerHTML = `
+              <div class="empty-state">
+                <span class="material-icons">error</span>
+                <h3>${result.message || 'Unable to load participants'}</h3>
+              </div>
+            `;
+          }
+        })
+        .withFailureHandler(function(error) {
+          if (results) {
+            results.innerHTML = `
+              <div class="empty-state">
+                <span class="material-icons">error</span>
+                <h3>Unable to load participants</h3>
+              </div>
+            `;
+          }
+          handleError(error);
+        })
+        .getInstrumentChecklistForRollout(sessionToken, rolloutId, instrumentNumber);
+    }
+
+    function renderBatchLinkResults(result) {
+      const results = document.getElementById('batchLinkResults');
+      if (!results) return;
+
+      const participants = batchLinkState.participants || [];
+      if (participants.length === 0) {
+        results.innerHTML = `
+          <div class="empty-state">
+            <span class="material-icons">groups</span>
+            <h3>No participants found for this cohort</h3>
+          </div>
+        `;
+        return;
+      }
+
+      results.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
+          <div>
+            <div style="font-weight: 600;">${batchLinkState.instrumentName || 'Protocol Item'}</div>
+            <div style="font-size: 0.85rem; color: var(--gray-600);">${result.rolloutName || ''} ${result.site ? '(' + result.site + ')' : ''}</div>
+          </div>
+          <button class="btn btn-primary" type="button" onclick="applyBatchLinkUpdates()">
+            <span class="material-icons">save</span>
+            Apply to Selected
+          </button>
+        </div>
+        <div class="table-container" style="max-height: 360px; overflow-y: auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 50px;">
+                  <input type="checkbox" id="batchLinkSelectAll" onclick="toggleBatchLinkSelectAll(this.checked)">
+                </th>
+                <th>Participant</th>
+                <th>Current Link</th>
+                <th style="width: 280px;">New Link</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${participants.map(p => `
+              <tr>
+                <td><input type="checkbox" data-batch-link-id="${p.participantId}" onchange="toggleBatchLinkSelection('${p.participantId}', this.checked)"></td>
+                <td>
+                  <div style="font-weight: 600;">${p.fullName}</div>
+                  <div style="font-size: 0.8rem; color: var(--gray-500);">${p.participantId} • ${p.schoolName}</div>
+                </td>
+                <td>
+                  ${p.dataLink ? `<a href="${p.dataLink}" target="_blank" rel="noopener">Open link</a>` : '<span class="badge badge-neutral">No link</span>'}
+                </td>
+                <td>
+                  <input type="url" class="form-input" data-batch-link-input="${p.participantId}" placeholder="Paste link..." oninput="setBatchParticipantLink('${p.participantId}', this.value)">
+                </td>
+              </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+      updateBatchLinkSelectAllState();
+    }
+
+    function toggleBatchLinkSelection(participantId, checked) {
+      if (!batchLinkState.selections) batchLinkState.selections = {};
+      const input = document.querySelector(`input[data-batch-link-input="${participantId}"]`);
+      const linkValue = input ? input.value.trim() : '';
+
+      if (!checked) {
+        delete batchLinkState.selections[participantId];
+        updateBatchLinkSelectAllState();
+        return;
+      }
+
+      batchLinkState.selections[participantId] = linkValue;
+      updateBatchLinkSelectAllState();
+    }
+
+    function toggleBatchLinkSelectAll(checked) {
+      const checkboxes = Array.from(document.querySelectorAll('input[data-batch-link-id]'));
+      if (!batchLinkState.selections) batchLinkState.selections = {};
+
+      checkboxes.forEach(checkbox => {
+        checkbox.checked = checked;
+        const participantId = checkbox.getAttribute('data-batch-link-id');
+        const input = document.querySelector(`input[data-batch-link-input="${participantId}"]`);
+        const linkValue = input ? input.value.trim() : '';
+        if (checked) {
+          batchLinkState.selections[participantId] = linkValue;
+        } else {
+          delete batchLinkState.selections[participantId];
+        }
+      });
+    }
+
+    function updateBatchLinkSelectAllState() {
+      const selectAll = document.getElementById('batchLinkSelectAll');
+      const checkboxes = Array.from(document.querySelectorAll('input[data-batch-link-id]'));
+      if (!selectAll || checkboxes.length === 0) return;
+
+      const selectedCount = checkboxes.filter(cb => cb.checked).length;
+      selectAll.indeterminate = selectedCount > 0 && selectedCount < checkboxes.length;
+      selectAll.checked = selectedCount === checkboxes.length;
+    }
+
+    function setBatchParticipantLink(participantId, link) {
+      if (!batchLinkState.selections) batchLinkState.selections = {};
+      const trimmed = (link || '').trim();
+      const checkbox = document.querySelector(`input[data-batch-link-id="${participantId}"]`);
+
+      if (trimmed) {
+        batchLinkState.selections[participantId] = trimmed;
+        if (checkbox) checkbox.checked = true;
+      } else {
+        delete batchLinkState.selections[participantId];
+        if (checkbox) checkbox.checked = false;
+      }
+
+      updateBatchLinkSelectAllState();
+    }
+
+    function applyBatchLinkUpdates() {
+      if (!batchLinkState.instrumentNumber || !batchLinkState.rolloutId) {
+        showToast('Load participants before applying updates', 'error');
+        return;
+      }
+
+      const selectedRows = Array.from(document.querySelectorAll('input[data-batch-link-id]:checked'));
+      if (selectedRows.length === 0) {
+        showToast('Select at least one participant', 'error');
+        return;
+      }
+
+      const updates = [];
+      const missingLinks = [];
+
+      selectedRows.forEach(row => {
+        const participantId = row.getAttribute('data-batch-link-id');
+        const input = document.querySelector(`input[data-batch-link-input="${participantId}"]`);
+        const linkValue = input ? input.value.trim() : '';
+        if (!linkValue) {
+          missingLinks.push(participantId);
+          return;
+        }
+        updates.push({ participantId: participantId, dataLink: linkValue });
+      });
+
+      if (missingLinks.length > 0) {
+        showToast('Enter a link for each selected participant', 'error');
+        return;
+      }
+
+      google.script.run
+        .withSuccessHandler(function(result) {
+          if (result.success) {
+            showToast(result.message || 'Links updated', 'success');
+            loadBatchLinkParticipants();
+            refreshParticipantData(updates[0].participantId);
+          } else {
+            showToast(result.message, 'error');
+          }
+        })
+        .withFailureHandler(handleError)
+        .bulkUpdateInstrumentLinks(sessionToken, batchLinkState.rolloutId, batchLinkState.instrumentNumber, updates);
+    }
+
     // ============================================
     // ENROLLMENT
     // ============================================
@@ -3394,13 +3700,24 @@
         sessions.forEach(session => {
           const sessionDate = session.sessionDate ? session.sessionDate.split('T')[0] : '';
           html += `
-            <div style="margin-bottom: 0.75rem; padding: 0.75rem; background: var(--gray-50); border-radius: var(--border-radius); display: flex; align-items: center; gap: 0.75rem;" id="editSession_${session.sessionId}">
+            <div style="margin-bottom: 0.75rem; padding: 0.75rem; background: var(--gray-50); border-radius: var(--border-radius); display: flex; align-items: flex-start; gap: 0.75rem;" id="editSession_${session.sessionId}">
               <div style="flex: 1;">
                 <div class="form-group" style="margin: 0;">
                   <label class="form-label" style="font-size: 0.75rem;">${session.sessionName || 'Session ' + session.sessionNumber}</label>
                   <input type="date" class="form-input" id="editSessionDate_${session.sessionId}" value="${sessionDate}" style="font-size: 0.875rem;">
                   <input type="hidden" id="editSessionId_${session.sessionId}" value="${session.sessionId}">
                   <input type="hidden" id="editSessionNumber_${session.sessionId}" value="${session.sessionNumber}">
+                  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.5rem; margin-top: 0.5rem;">
+                    <input type="url" class="form-input" id="editSessionGopro_${session.sessionId}" placeholder="GoPro link" value="${escapeHtml(session.goproLink || '')}" style="font-size: 0.8rem;">
+                    <input type="url" class="form-input" id="editSessionTascam_${session.sessionId}" placeholder="Tascam link" value="${escapeHtml(session.tascamLink || '')}" style="font-size: 0.8rem;">
+                    <input type="url" class="form-input" id="editSessionOwl_${session.sessionId}" placeholder="Meeting Owl link" value="${escapeHtml(session.meetingOwlLink || '')}" style="font-size: 0.8rem;">
+                  </div>
+                  <div style="margin-top: 0.5rem;">
+                    <button type="button" class="btn btn-sm btn-primary" onclick="saveSessionRecordings('${session.sessionId}', 'edit')">
+                      <span class="material-icons">link</span>
+                      Save Links
+                    </button>
+                  </div>
                 </div>
               </div>
               <button type="button" class="btn btn-sm btn-danger" onclick="removeSessionFromEdit('${session.sessionId}')" title="Delete Session">
@@ -3573,13 +3890,24 @@
         sessions.forEach(session => {
           const sessionDate = session.sessionDate ? session.sessionDate.split('T')[0] : '';
           html += `
-            <div style="margin-bottom: 0.75rem; padding: 0.75rem; background: var(--gray-50); border-radius: var(--border-radius); display: flex; align-items: center; gap: 0.75rem;" id="session_${session.sessionId}">
+            <div style="margin-bottom: 0.75rem; padding: 0.75rem; background: var(--gray-50); border-radius: var(--border-radius); display: flex; align-items: flex-start; gap: 0.75rem;" id="session_${session.sessionId}">
               <div style="flex: 1;">
                 <div class="form-group" style="margin: 0;">
                   <label class="form-label" style="font-size: 0.75rem;">${session.sessionName || 'Session ' + session.sessionNumber}</label>
                   <input type="date" class="form-input" id="sessionDate_${session.sessionId}" value="${sessionDate}" style="font-size: 0.875rem;">
                   <input type="hidden" id="sessionId_${session.sessionId}" value="${session.sessionId}">
                   <input type="hidden" id="sessionNumber_${session.sessionId}" value="${session.sessionNumber}">
+                  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.5rem; margin-top: 0.5rem;">
+                    <input type="url" class="form-input" id="sessionGopro_${session.sessionId}" placeholder="GoPro link" value="${escapeHtml(session.goproLink || '')}" style="font-size: 0.8rem;">
+                    <input type="url" class="form-input" id="sessionTascam_${session.sessionId}" placeholder="Tascam link" value="${escapeHtml(session.tascamLink || '')}" style="font-size: 0.8rem;">
+                    <input type="url" class="form-input" id="sessionOwl_${session.sessionId}" placeholder="Meeting Owl link" value="${escapeHtml(session.meetingOwlLink || '')}" style="font-size: 0.8rem;">
+                  </div>
+                  <div style="margin-top: 0.5rem;">
+                    <button type="button" class="btn btn-sm btn-primary" onclick="saveSessionRecordings('${session.sessionId}', 'manage')">
+                      <span class="material-icons">link</span>
+                      Save Links
+                    </button>
+                  </div>
                 </div>
               </div>
               <button type="button" class="btn btn-sm btn-danger" onclick="markSessionForDeletion('${session.sessionId}')" title="Delete Session">
@@ -3606,6 +3934,35 @@
       document.getElementById('manageSessionsContainer').innerHTML = html;
       // Store rolloutId for later use
       document.getElementById('manageSessionsContainer').dataset.rolloutId = rolloutId;
+    }
+
+    function saveSessionRecordings(sessionId, mode) {
+      if (currentUser.role === 'viewer') {
+        showToast('Only administrators and facilitators can update recording links', 'error');
+        return;
+      }
+
+      const prefix = mode === 'edit' ? 'editSession' : 'session';
+      const goproInput = document.getElementById(`${prefix}Gopro_${sessionId}`);
+      const tascamInput = document.getElementById(`${prefix}Tascam_${sessionId}`);
+      const owlInput = document.getElementById(`${prefix}Owl_${sessionId}`);
+
+      const payload = {
+        goproLink: goproInput ? goproInput.value.trim() : '',
+        tascamLink: tascamInput ? tascamInput.value.trim() : '',
+        meetingOwlLink: owlInput ? owlInput.value.trim() : ''
+      };
+
+      google.script.run
+        .withSuccessHandler(function(result) {
+          if (result.success) {
+            showToast('Session recordings updated', 'success');
+          } else {
+            showToast(result.message || 'Unable to update recordings', 'error');
+          }
+        })
+        .withFailureHandler(handleError)
+        .updateSessionRecordings(sessionToken, sessionId, payload);
     }
 
     function markSessionForDeletion(sessionId) {
@@ -4409,6 +4766,652 @@
           </div>
         `;
       });
+    }
+
+    function loadSessionRecordings() {
+      const section = document.getElementById('sessionRecordingsSection');
+
+      if (currentRolloutFilter === 'All') {
+        section.innerHTML = `
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">
+                <span class="material-icons">video_library</span>
+                Session Recordings
+              </h3>
+            </div>
+            <div class="card-body">
+              <div class="empty-state">
+                <span class="material-icons">filter_alt</span>
+                <h3>Please select a specific cohort</h3>
+                <p>Use the cohort filter at the top right to select a specific study cohort, then you can add recording links.</p>
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      section.innerHTML = `
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">
+              <span class="material-icons">video_library</span>
+              Session Recordings
+            </h3>
+          </div>
+          <div class="card-body" id="sessionRecordingsBody">
+            <div class="loading">
+              <div class="spinner"></div>
+              <p>Loading sessions...</p>
+            </div>
+          </div>
+        </div>
+      `;
+
+      google.script.run
+        .withSuccessHandler(function(result) {
+          if (!result || !result.success) {
+            document.getElementById('sessionRecordingsBody').innerHTML = `
+              <div class="empty-state">
+                <span class="material-icons">error</span>
+                <h3>${result && result.message ? result.message : 'Unable to load sessions'}</h3>
+              </div>
+            `;
+            return;
+          }
+          renderSessionRecordingsInterface(result.sessions || []);
+        })
+        .withFailureHandler(function(error) {
+          handleError(error);
+          document.getElementById('sessionRecordingsBody').innerHTML = `
+            <div class="empty-state">
+              <span class="material-icons">error</span>
+              <h3>Unable to load sessions</h3>
+            </div>
+          `;
+        })
+        .getSessionsByRollout(sessionToken, currentRolloutFilter);
+    }
+
+    function loadFieldNotes() {
+      const section = document.getElementById('fieldNotesSection');
+
+      if (currentRolloutFilter === 'All') {
+        section.innerHTML = `
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">
+                <span class="material-icons">edit_note</span>
+                Field Notes
+              </h3>
+            </div>
+            <div class="card-body">
+              <div class="empty-state">
+                <span class="material-icons">filter_alt</span>
+                <h3>Please select a specific cohort</h3>
+                <p>Use the cohort filter at the top right to select a specific study cohort, then you can add field notes.</p>
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      section.innerHTML = `
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">
+              <span class="material-icons">edit_note</span>
+              Field Notes
+            </h3>
+          </div>
+          <div class="card-body" id="fieldNotesBody">
+            <div class="loading">
+              <div class="spinner"></div>
+              <p>Loading sessions...</p>
+            </div>
+          </div>
+        </div>
+      `;
+
+      google.script.run
+        .withSuccessHandler(function(result) {
+          if (!result || !result.success) {
+            document.getElementById('fieldNotesBody').innerHTML = `
+              <div class="empty-state">
+                <span class="material-icons">error</span>
+                <h3>${result && result.message ? result.message : 'Unable to load sessions'}</h3>
+              </div>
+            `;
+            return;
+          }
+          renderFieldNotesInterface(result.sessions || []);
+        })
+        .withFailureHandler(function(error) {
+          handleError(error);
+          document.getElementById('fieldNotesBody').innerHTML = `
+            <div class="empty-state">
+              <span class="material-icons">error</span>
+              <h3>Unable to load sessions</h3>
+            </div>
+          `;
+        })
+        .getSessionsByRollout(sessionToken, currentRolloutFilter);
+    }
+
+    function renderFieldNotesInterface(sessions) {
+      const container = document.getElementById('fieldNotesBody');
+      if (!container) return;
+
+      if (sessions.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <span class="material-icons">event_busy</span>
+            <h3>No sessions configured</h3>
+            <p>This cohort doesn't have any sessions set up yet. Sessions are created when you create the cohort.</p>
+          </div>
+        `;
+        return;
+      }
+
+      sessions.sort((a, b) => a.sessionNumber - b.sessionNumber);
+
+      container.innerHTML = `
+        <div class="field-notes-tabs" style="margin-bottom: 1rem; border-bottom: 2px solid var(--gray-200);">
+          ${sessions.map((session, idx) => `
+            <button class="field-notes-tab-button ${idx === 0 ? 'active' : ''}" onclick="switchFieldNotesTab(${idx})" data-tab="${idx}">
+              ${escapeHtml(session.sessionName || 'Session ' + session.sessionNumber)}
+              ${session.sessionDate ? '<br><small style="font-weight: 400;">' + formatDate(session.sessionDate) + '</small>' : ''}
+            </button>
+          `).join('')}
+        </div>
+        ${sessions.map((session, idx) => {
+          const sessionDate = session.sessionDate ? formatDate(session.sessionDate) : 'Date not set';
+          return `
+            <div class="field-notes-tab-content ${idx === 0 ? 'active' : ''}" data-tab="${idx}" data-session-id="${session.sessionId}">
+              <div style="padding: 1rem; border: 1px solid var(--gray-200); border-radius: var(--border-radius); background: white;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;">
+                  <div>
+                    <div style="font-weight: 600;">${escapeHtml(session.sessionName || 'Session ' + session.sessionNumber)}</div>
+                    <div style="font-size: 0.85rem; color: var(--gray-500);">${sessionDate}</div>
+                  </div>
+                  <button class="btn btn-sm btn-primary" type="button" onclick="saveSessionFieldNotesFromSection('${session.sessionId}')">
+                    <span class="material-icons">note_add</span>
+                    Save Notes
+                  </button>
+                </div>
+                <div class="field-notes-toolbar" data-session-id="${session.sessionId}">
+                  <div class="field-notes-toolbar-group">
+                    <select class="field-notes-toolbar-select" aria-label="Heading" onchange="applyFieldNotesBlockFormat('${session.sessionId}', this.value)">
+                      <option value="" selected>Text</option>
+                      <option value="H1">Heading 1</option>
+                      <option value="H2">Heading 2</option>
+                      <option value="H3">Heading 3</option>
+                      <option value="P">Paragraph</option>
+                    </select>
+                  </div>
+                  <div class="field-notes-toolbar-group">
+                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" data-command="bold" onclick="applyFieldNotesCommand('${session.sessionId}', 'bold')">
+                      <span class="material-icons" style="font-size: 16px;">format_bold</span>
+                    </button>
+                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" data-command="italic" onclick="applyFieldNotesCommand('${session.sessionId}', 'italic')">
+                      <span class="material-icons" style="font-size: 16px;">format_italic</span>
+                    </button>
+                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" data-command="underline" onclick="applyFieldNotesCommand('${session.sessionId}', 'underline')">
+                      <span class="material-icons" style="font-size: 16px;">format_underlined</span>
+                    </button>
+                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" data-command="strikeThrough" onclick="applyFieldNotesCommand('${session.sessionId}', 'strikeThrough')">
+                      <span class="material-icons" style="font-size: 16px;">strikethrough_s</span>
+                    </button>
+                  </div>
+                  <div class="field-notes-toolbar-group">
+                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" data-command="justifyLeft" onclick="applyFieldNotesCommand('${session.sessionId}', 'justifyLeft')">
+                      <span class="material-icons" style="font-size: 16px;">format_align_left</span>
+                    </button>
+                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" data-command="justifyCenter" onclick="applyFieldNotesCommand('${session.sessionId}', 'justifyCenter')">
+                      <span class="material-icons" style="font-size: 16px;">format_align_center</span>
+                    </button>
+                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" data-command="justifyRight" onclick="applyFieldNotesCommand('${session.sessionId}', 'justifyRight')">
+                      <span class="material-icons" style="font-size: 16px;">format_align_right</span>
+                    </button>
+                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" data-command="justifyFull" onclick="applyFieldNotesCommand('${session.sessionId}', 'justifyFull')">
+                      <span class="material-icons" style="font-size: 16px;">format_align_justify</span>
+                    </button>
+                  </div>
+                  <div class="field-notes-toolbar-group">
+                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" data-command="insertUnorderedList" onclick="applyFieldNotesCommand('${session.sessionId}', 'insertUnorderedList')">
+                      <span class="material-icons" style="font-size: 16px;">format_list_bulleted</span>
+                    </button>
+                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" data-command="insertOrderedList" onclick="applyFieldNotesCommand('${session.sessionId}', 'insertOrderedList')">
+                      <span class="material-icons" style="font-size: 16px;">format_list_numbered</span>
+                    </button>
+                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" onclick="applyFieldNotesCommand('${session.sessionId}', 'indent')">
+                      <span class="material-icons" style="font-size: 16px;">format_indent_increase</span>
+                    </button>
+                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" onclick="applyFieldNotesCommand('${session.sessionId}', 'outdent')">
+                      <span class="material-icons" style="font-size: 16px;">format_indent_decrease</span>
+                    </button>
+                  </div>
+                  <div class="field-notes-toolbar-group">
+                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" onclick="applyFieldNotesLink('${session.sessionId}')">
+                      <span class="material-icons" style="font-size: 16px;">link</span>
+                    </button>
+                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" onclick="applyFieldNotesCommand('${session.sessionId}', 'unlink')">
+                      <span class="material-icons" style="font-size: 16px;">link_off</span>
+                    </button>
+                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" onclick="applyFieldNotesCommand('${session.sessionId}', 'undo')">
+                      <span class="material-icons" style="font-size: 16px;">undo</span>
+                    </button>
+                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" onclick="applyFieldNotesCommand('${session.sessionId}', 'redo')">
+                      <span class="material-icons" style="font-size: 16px;">redo</span>
+                    </button>
+                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" onclick="clearFieldNotes('${session.sessionId}')">
+                      <span class="material-icons" style="font-size: 16px;">format_clear</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="field-notes-editor field-notes-editor--large" id="sessionFieldNotes_${session.sessionId}" contenteditable="true" data-placeholder="Write field notes here...">${formatFieldNotesHtml(session.fieldNotesHtml || '')}</div>
+                <div style="margin-top: 1rem;">
+                  ${renderSessionRecordingRow(session.sessionId, 'fieldNotes', 'Field Notes Link', session.fieldNotesLink)}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      `;
+      ensureFieldNotesTabStyles();
+      initializeFieldNotesEditors();
+    }
+
+    function switchFieldNotesTab(tabIndex) {
+      document.querySelectorAll('.field-notes-tab-button').forEach(btn => btn.classList.remove('active'));
+      document.querySelectorAll('.field-notes-tab-content').forEach(content => content.classList.remove('active'));
+
+      const activeButton = document.querySelector(`.field-notes-tab-button[data-tab="${tabIndex}"]`);
+      const activeTab = document.querySelector(`.field-notes-tab-content[data-tab="${tabIndex}"]`);
+      if (activeButton) activeButton.classList.add('active');
+      if (activeTab) activeTab.classList.add('active');
+      if (activeTab) {
+        const sessionId = activeTab.getAttribute('data-session-id');
+        if (sessionId) {
+          updateFieldNotesToolbarState(sessionId);
+        }
+      }
+    }
+
+    function ensureFieldNotesTabStyles() {
+      if (document.getElementById('fieldNotesTabStyles')) return;
+
+      const style = document.createElement('style');
+      style.id = 'fieldNotesTabStyles';
+      style.textContent = `
+        .field-notes-tabs {
+          display: flex;
+          gap: 0.5rem;
+          flex-wrap: wrap;
+        }
+        .field-notes-tab-button {
+          padding: 0.5rem 1rem;
+          background: transparent;
+          border: none;
+          border-bottom: 2px solid transparent;
+          cursor: pointer;
+          font-size: 0.875rem;
+          transition: all 0.2s;
+        }
+        .field-notes-tab-button:hover {
+          background: var(--gray-50);
+        }
+        .field-notes-tab-button.active {
+          border-bottom-color: var(--primary-color);
+          font-weight: 600;
+          color: var(--primary-color);
+        }
+        .field-notes-tab-content {
+          display: none;
+        }
+        .field-notes-tab-content.active {
+          display: block;
+        }
+        .field-notes-toolbar {
+          display: flex;
+          gap: 0.5rem;
+          flex-wrap: wrap;
+          margin-bottom: 0.75rem;
+        }
+        .field-notes-toolbar-group {
+          display: flex;
+          gap: 0.35rem;
+          align-items: center;
+          padding: 0.25rem 0.35rem;
+          border: 1px solid var(--gray-200);
+          border-radius: 999px;
+          background: var(--gray-50);
+        }
+        .field-notes-toolbar-btn.active {
+          background: var(--primary-color);
+          border-color: var(--primary-color);
+          color: white;
+        }
+        .field-notes-toolbar-select {
+          border: none;
+          background: transparent;
+          font-size: 0.85rem;
+          color: var(--gray-600);
+          padding: 0.1rem 0.35rem;
+          outline: none;
+        }
+        .field-notes-editor--large {
+          min-height: 220px;
+          max-width: 920px;
+          width: 100%;
+          background: var(--gray-50);
+          border: 1px solid var(--gray-200);
+          box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    function renderSessionRecordingsInterface(sessions) {
+      const container = document.getElementById('sessionRecordingsBody');
+      if (!container) return;
+
+      if (sessions.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <span class="material-icons">event_busy</span>
+            <h3>No sessions configured</h3>
+            <p>This cohort doesn't have any sessions set up yet. Sessions are created when you create the cohort.</p>
+          </div>
+        `;
+        return;
+      }
+
+      sessions.sort((a, b) => a.sessionNumber - b.sessionNumber);
+
+      container.innerHTML = `
+        <div class="session-recordings-tabs" style="margin-bottom: 1rem; border-bottom: 2px solid var(--gray-200);">
+          ${sessions.map((session, idx) => `
+            <button class="session-recordings-tab-button ${idx === 0 ? 'active' : ''}" onclick="switchSessionRecordingsTab(${idx})" data-tab="${idx}">
+              ${escapeHtml(session.sessionName || 'Session ' + session.sessionNumber)}
+              ${session.sessionDate ? '<br><small style="font-weight: 400;">' + formatDate(session.sessionDate) + '</small>' : ''}
+            </button>
+          `).join('')}
+        </div>
+        ${sessions.map((session, idx) => {
+          const sessionDate = session.sessionDate ? formatDate(session.sessionDate) : 'Date not set';
+          return `
+            <div class="session-recordings-tab-content ${idx === 0 ? 'active' : ''}" data-tab="${idx}" data-session-id="${session.sessionId}">
+              <div style="padding: 0.75rem; border: 1px solid var(--gray-200); border-radius: var(--border-radius); background: white;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem;">
+                  <div>
+                    <div style="font-weight: 600;">${escapeHtml(session.sessionName || 'Session ' + session.sessionNumber)}</div>
+                    <div style="font-size: 0.85rem; color: var(--gray-500);">${sessionDate}</div>
+                  </div>
+                  <button class="btn btn-sm btn-primary" onclick="saveSessionRecordingsFromSection('${session.sessionId}')">
+                    <span class="material-icons">save</span>
+                    Save Links
+                  </button>
+                </div>
+                <div style="display: grid; gap: 0.5rem;">
+                  ${renderSessionRecordingRow(session.sessionId, 'gopro', 'GoPro Recording', session.goproLink)}
+                  ${renderSessionRecordingRow(session.sessionId, 'tascam', 'Tascam Recording', session.tascamLink)}
+                  ${renderSessionRecordingRow(session.sessionId, 'owl', 'Meeting Owl Recording', session.meetingOwlLink)}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      `;
+      ensureSessionRecordingsTabStyles();
+    }
+
+    function renderSessionRecordingRow(sessionId, type, label, linkValue) {
+      const trimmedLink = (linkValue || '').trim();
+      const hasLink = trimmedLink.length > 0;
+      const buttonLabel = hasLink ? 'Open Link' : 'No Link';
+      const buttonClass = hasLink ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-secondary';
+      const buttonStyle = hasLink ? '' : 'opacity: 0.6; cursor: default;';
+
+      return `
+        <div style="display: grid; grid-template-columns: minmax(160px, 200px) 110px minmax(200px, 420px); gap: 0.5rem; align-items: center;">
+          <span style="font-size: 0.85rem; color: var(--gray-700); font-weight: 500;">${label}</span>
+          <button type="button" class="${buttonClass}" style="${buttonStyle}" id="sessionRecordBtn_${type}_${sessionId}" data-session-link="${escapeHtml(trimmedLink)}" onclick="openSessionRecordingLink('${sessionId}', '${type}', this)" ${hasLink ? '' : 'disabled'}>
+            ${buttonLabel}
+          </button>
+          <input type="url" class="form-input" id="sessionRecord${capitalize(type)}_${sessionId}" placeholder="Paste link" value="">
+        </div>
+      `;
+    }
+
+    function openSessionRecordingLink(sessionId, type, buttonEl) {
+      const link = buttonEl ? buttonEl.getAttribute('data-session-link') : '';
+      if (!link) return;
+      window.open(link, '_blank', 'noopener');
+    }
+
+    function capitalize(value) {
+      if (!value) return '';
+      return value.charAt(0).toUpperCase() + value.slice(1);
+    }
+
+    function formatFieldNotesHtml(html) {
+      if (!html) return '';
+      return html.replace(/`/g, '&#96;');
+    }
+
+    function applyFieldNotesCommand(sessionId, command) {
+      const editor = document.getElementById(`sessionFieldNotes_${sessionId}`);
+      if (!editor) return;
+      editor.focus();
+      document.execCommand(command, false, null);
+      updateFieldNotesToolbarState(sessionId);
+    }
+
+    function applyFieldNotesBlockFormat(sessionId, tagName) {
+      const editor = document.getElementById(`sessionFieldNotes_${sessionId}`);
+      if (!editor || !tagName) return;
+      editor.focus();
+      document.execCommand('formatBlock', false, tagName);
+      updateFieldNotesToolbarState(sessionId);
+    }
+
+    function applyFieldNotesLink(sessionId) {
+      const editor = document.getElementById(`sessionFieldNotes_${sessionId}`);
+      if (!editor) return;
+      editor.focus();
+      let url = prompt('Enter a link URL');
+      if (!url) return;
+      if (!/^https?:\/\//i.test(url)) {
+        url = `https://${url}`;
+      }
+      document.execCommand('createLink', false, url);
+      updateFieldNotesToolbarState(sessionId);
+    }
+
+    function updateFieldNotesToolbarState(sessionId) {
+      const toolbar = document.querySelector(`.field-notes-toolbar[data-session-id="${sessionId}"]`);
+      if (!toolbar) return;
+      const buttons = toolbar.querySelectorAll('[data-command]');
+      buttons.forEach(btn => {
+        const command = btn.getAttribute('data-command');
+        if (!command) return;
+        const isActive = document.queryCommandState(command);
+        btn.classList.toggle('active', isActive);
+      });
+    }
+
+    function initializeFieldNotesEditors() {
+      document.querySelectorAll('.field-notes-editor').forEach(editor => {
+        if (editor.dataset.toolbarBound === 'true') return;
+        const sessionId = editor.id.replace('sessionFieldNotes_', '');
+        const update = () => updateFieldNotesToolbarState(sessionId);
+        editor.addEventListener('keyup', update);
+        editor.addEventListener('mouseup', update);
+        editor.addEventListener('focus', update);
+        editor.dataset.toolbarBound = 'true';
+      });
+    }
+
+    function clearFieldNotes(sessionId) {
+      const editor = document.getElementById(`sessionFieldNotes_${sessionId}`);
+      if (!editor) return;
+      editor.innerHTML = '';
+    }
+
+    function switchSessionRecordingsTab(tabIndex) {
+      document.querySelectorAll('.session-recordings-tab-button').forEach(btn => btn.classList.remove('active'));
+      document.querySelectorAll('.session-recordings-tab-content').forEach(content => content.classList.remove('active'));
+
+      const activeButton = document.querySelector(`.session-recordings-tab-button[data-tab="${tabIndex}"]`);
+      const activeTab = document.querySelector(`.session-recordings-tab-content[data-tab="${tabIndex}"]`);
+      if (activeButton) activeButton.classList.add('active');
+      if (activeTab) activeTab.classList.add('active');
+    }
+
+    function ensureSessionRecordingsTabStyles() {
+      if (document.getElementById('sessionRecordingsTabStyles')) return;
+
+      const style = document.createElement('style');
+      style.id = 'sessionRecordingsTabStyles';
+      style.textContent = `
+        .session-recordings-tabs {
+          display: flex;
+          gap: 0.5rem;
+          flex-wrap: wrap;
+        }
+        .session-recordings-tab-button {
+          padding: 0.5rem 1rem;
+          background: transparent;
+          border: none;
+          border-bottom: 2px solid transparent;
+          cursor: pointer;
+          font-size: 0.875rem;
+          transition: all 0.2s;
+        }
+        .session-recordings-tab-button:hover {
+          background: var(--gray-50);
+        }
+        .session-recordings-tab-button.active {
+          border-bottom-color: var(--primary-color);
+          font-weight: 600;
+          color: var(--primary-color);
+        }
+        .session-recordings-tab-content {
+          display: none;
+        }
+        .session-recordings-tab-content.active {
+          display: block;
+        }
+        .field-notes-editor {
+          min-height: 140px;
+          border: 1px solid var(--gray-200);
+          border-radius: var(--border-radius);
+          padding: 0.75rem;
+          background: white;
+          font-size: 0.9rem;
+        }
+        .field-notes-editor:focus {
+          outline: none;
+          border-color: var(--primary-color);
+          box-shadow: 0 0 0 1px var(--primary-color);
+        }
+        .field-notes-editor:empty:before {
+          content: attr(data-placeholder);
+          color: var(--gray-400);
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    function saveSessionRecordingsFromSection(sessionId) {
+      if (currentUser.role === 'viewer') {
+        showToast('Only administrators and facilitators can update recording links', 'error');
+        return;
+      }
+
+      const goproInput = document.getElementById(`sessionRecordGopro_${sessionId}`);
+      const tascamInput = document.getElementById(`sessionRecordTascam_${sessionId}`);
+      const owlInput = document.getElementById(`sessionRecordOwl_${sessionId}`);
+
+      const existingGopro = getExistingSessionLink('gopro', sessionId);
+      const existingTascam = getExistingSessionLink('tascam', sessionId);
+      const existingOwl = getExistingSessionLink('owl', sessionId);
+
+      const payload = {
+        goproLink: goproInput && goproInput.value.trim() ? goproInput.value.trim() : existingGopro,
+        tascamLink: tascamInput && tascamInput.value.trim() ? tascamInput.value.trim() : existingTascam,
+        meetingOwlLink: owlInput && owlInput.value.trim() ? owlInput.value.trim() : existingOwl
+      };
+
+      google.script.run
+        .withSuccessHandler(function(result) {
+          if (result.success) {
+            showToast('Session recordings updated', 'success');
+            updateSessionRecordingButtonState(`gopro`, sessionId, payload.goproLink);
+            updateSessionRecordingButtonState(`tascam`, sessionId, payload.tascamLink);
+            updateSessionRecordingButtonState(`owl`, sessionId, payload.meetingOwlLink);
+            if (goproInput) goproInput.value = '';
+            if (tascamInput) tascamInput.value = '';
+            if (owlInput) owlInput.value = '';
+          } else {
+            showToast(result.message || 'Unable to update recordings', 'error');
+          }
+        })
+        .withFailureHandler(handleError)
+        .updateSessionRecordings(sessionToken, sessionId, payload);
+    }
+
+    function saveSessionFieldNotesFromSection(sessionId) {
+      if (currentUser.role === 'viewer') {
+        showToast('Only administrators and facilitators can update field notes', 'error');
+        return;
+      }
+
+      const editor = document.getElementById(`sessionFieldNotes_${sessionId}`);
+      const linkInput = document.getElementById(`sessionRecordFieldNotes_${sessionId}`);
+      const existingLink = getExistingSessionLink('fieldNotes', sessionId);
+      const notesHtml = editor ? editor.innerHTML.trim() : '';
+      const notesText = editor ? editor.innerText.trim() : '';
+      const fieldNotesLink = linkInput && linkInput.value.trim() ? linkInput.value.trim() : existingLink;
+
+      google.script.run
+        .withSuccessHandler(function(result) {
+          if (result.success) {
+            showToast('Field notes updated', 'success');
+            updateSessionRecordingButtonState('fieldNotes', sessionId, fieldNotesLink);
+            if (linkInput) linkInput.value = '';
+          } else {
+            showToast(result.message || 'Unable to update field notes', 'error');
+          }
+        })
+        .withFailureHandler(handleError)
+        .updateSessionFieldNotes(sessionToken, sessionId, {
+          notesHtml: notesHtml,
+          notesText: notesText,
+          fieldNotesLink: fieldNotesLink
+        });
+    }
+
+    function getExistingSessionLink(type, sessionId) {
+      const button = document.getElementById(`sessionRecordBtn_${type}_${sessionId}`);
+      if (!button) return '';
+      return button.getAttribute('data-session-link') || '';
+    }
+
+    function updateSessionRecordingButtonState(type, sessionId, linkValue) {
+      const button = document.getElementById(`sessionRecordBtn_${type}_${sessionId}`);
+      if (!button) return;
+      const trimmed = (linkValue || '').trim();
+      const hasLink = trimmed.length > 0;
+      button.textContent = hasLink ? 'Open Link' : 'No Link';
+      button.setAttribute('data-session-link', trimmed);
+      button.disabled = !hasLink;
+      button.className = hasLink ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-secondary';
+      button.style.opacity = hasLink ? '' : '0.6';
+      button.style.cursor = hasLink ? '' : 'default';
     }
 
     function renderAttendanceInterfaceInline(rolloutId, sessions, participants) {
@@ -5531,6 +6534,17 @@
                   Export
                 </button>
               </div>
+
+              <div style="padding: 1rem; background: var(--gray-50); border-radius: var(--border-radius); display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                  <div style="font-weight: 500;">Links and Artifacts Export</div>
+                  <div style="font-size: 0.8rem; color: var(--gray-500);">Protocol links, session recordings, and field notes</div>
+                </div>
+                <button class="btn btn-primary" onclick="exportLinksAndArtifacts()">
+                  <span class="material-icons">download</span>
+                  Export
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -5549,7 +6563,7 @@
 
     function exportChecklist() {
       google.script.run
-        .withSuccessHandler(downloadCSV)
+        .withSuccessHandler(downloadFileFromResult)
         .withFailureHandler(handleError)
         .exportChecklistCSV(sessionToken, {
           site: currentSiteFilter,
@@ -5572,6 +6586,16 @@
         .withSuccessHandler(downloadFileFromResult)
         .withFailureHandler(handleError)
         .exportSummaryReport(sessionToken, {
+          site: currentSiteFilter,
+          rolloutId: currentRolloutFilter
+        });
+    }
+
+    function exportLinksAndArtifacts() {
+      google.script.run
+        .withSuccessHandler(downloadFileFromResult)
+        .withFailureHandler(handleError)
+        .exportLinksAndArtifacts(sessionToken, {
           site: currentSiteFilter,
           rolloutId: currentRolloutFilter
         });
@@ -5736,6 +6760,14 @@
 
       if (isSectionVisible('attendance')) {
         loadAttendance();
+      }
+
+      if (isSectionVisible('sessionRecordings')) {
+        loadSessionRecordings();
+      }
+
+      if (isSectionVisible('fieldNotes')) {
+        loadFieldNotes();
       }
 
       if (isSectionVisible('attendanceReports')) {
