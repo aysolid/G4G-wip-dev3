@@ -4941,75 +4941,22 @@
                     Save Notes
                   </button>
                 </div>
-                <div class="field-notes-toolbar" data-session-id="${session.sessionId}">
-                  <div class="field-notes-toolbar-group">
-                    <select class="field-notes-toolbar-select" aria-label="Heading" onchange="applyFieldNotesBlockFormat('${session.sessionId}', this.value)">
-                      <option value="" selected>Text</option>
-                      <option value="H1">Heading 1</option>
-                      <option value="H2">Heading 2</option>
-                      <option value="H3">Heading 3</option>
-                      <option value="P">Paragraph</option>
-                    </select>
-                  </div>
-                  <div class="field-notes-toolbar-group">
-                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" data-command="bold" onclick="applyFieldNotesCommand('${session.sessionId}', 'bold')">
-                      <span class="material-icons" style="font-size: 16px;">format_bold</span>
-                    </button>
-                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" data-command="italic" onclick="applyFieldNotesCommand('${session.sessionId}', 'italic')">
-                      <span class="material-icons" style="font-size: 16px;">format_italic</span>
-                    </button>
-                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" data-command="underline" onclick="applyFieldNotesCommand('${session.sessionId}', 'underline')">
-                      <span class="material-icons" style="font-size: 16px;">format_underlined</span>
-                    </button>
-                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" data-command="strikeThrough" onclick="applyFieldNotesCommand('${session.sessionId}', 'strikeThrough')">
-                      <span class="material-icons" style="font-size: 16px;">strikethrough_s</span>
-                    </button>
-                  </div>
-                  <div class="field-notes-toolbar-group">
-                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" data-command="justifyLeft" onclick="applyFieldNotesCommand('${session.sessionId}', 'justifyLeft')">
-                      <span class="material-icons" style="font-size: 16px;">format_align_left</span>
-                    </button>
-                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" data-command="justifyCenter" onclick="applyFieldNotesCommand('${session.sessionId}', 'justifyCenter')">
-                      <span class="material-icons" style="font-size: 16px;">format_align_center</span>
-                    </button>
-                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" data-command="justifyRight" onclick="applyFieldNotesCommand('${session.sessionId}', 'justifyRight')">
-                      <span class="material-icons" style="font-size: 16px;">format_align_right</span>
-                    </button>
-                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" data-command="justifyFull" onclick="applyFieldNotesCommand('${session.sessionId}', 'justifyFull')">
-                      <span class="material-icons" style="font-size: 16px;">format_align_justify</span>
-                    </button>
-                  </div>
-                  <div class="field-notes-toolbar-group">
-                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" data-command="insertUnorderedList" onclick="applyFieldNotesCommand('${session.sessionId}', 'insertUnorderedList')">
-                      <span class="material-icons" style="font-size: 16px;">format_list_bulleted</span>
-                    </button>
-                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" data-command="insertOrderedList" onclick="applyFieldNotesCommand('${session.sessionId}', 'insertOrderedList')">
-                      <span class="material-icons" style="font-size: 16px;">format_list_numbered</span>
-                    </button>
-                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" onclick="applyFieldNotesCommand('${session.sessionId}', 'indent')">
-                      <span class="material-icons" style="font-size: 16px;">format_indent_increase</span>
-                    </button>
-                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" onclick="applyFieldNotesCommand('${session.sessionId}', 'outdent')">
-                      <span class="material-icons" style="font-size: 16px;">format_indent_decrease</span>
-                    </button>
-                  </div>
-                  <div class="field-notes-toolbar-group">
-                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" onclick="applyFieldNotesLink('${session.sessionId}')">
-                      <span class="material-icons" style="font-size: 16px;">link</span>
-                    </button>
-                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" onclick="applyFieldNotesCommand('${session.sessionId}', 'unlink')">
-                      <span class="material-icons" style="font-size: 16px;">link_off</span>
-                    </button>
-                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" onclick="applyFieldNotesCommand('${session.sessionId}', 'undo')">
-                      <span class="material-icons" style="font-size: 16px;">undo</span>
-                    </button>
-                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" onclick="applyFieldNotesCommand('${session.sessionId}', 'redo')">
-                      <span class="material-icons" style="font-size: 16px;">redo</span>
-                    </button>
-                    <button class="btn btn-sm btn-secondary field-notes-toolbar-btn" type="button" onclick="clearFieldNotes('${session.sessionId}')">
-                      <span class="material-icons" style="font-size: 16px;">format_clear</span>
-                    </button>
-                  </div>
+                <div class="field-notes-toolbar">
+                  <button class="btn btn-sm btn-secondary" type="button" onclick="applyFieldNotesCommand('${session.sessionId}', 'bold')">
+                    <span class="material-icons" style="font-size: 16px;">format_bold</span>
+                  </button>
+                  <button class="btn btn-sm btn-secondary" type="button" onclick="applyFieldNotesCommand('${session.sessionId}', 'italic')">
+                    <span class="material-icons" style="font-size: 16px;">format_italic</span>
+                  </button>
+                  <button class="btn btn-sm btn-secondary" type="button" onclick="applyFieldNotesCommand('${session.sessionId}', 'insertUnorderedList')">
+                    <span class="material-icons" style="font-size: 16px;">format_list_bulleted</span>
+                  </button>
+                  <button class="btn btn-sm btn-secondary" type="button" onclick="applyFieldNotesCommand('${session.sessionId}', 'insertOrderedList')">
+                    <span class="material-icons" style="font-size: 16px;">format_list_numbered</span>
+                  </button>
+                  <button class="btn btn-sm btn-secondary" type="button" onclick="clearFieldNotes('${session.sessionId}')">
+                    <span class="material-icons" style="font-size: 16px;">format_clear</span>
+                  </button>
                 </div>
                 <div class="field-notes-editor field-notes-editor--large" id="sessionFieldNotes_${session.sessionId}" contenteditable="true" data-placeholder="Write field notes here...">${formatFieldNotesHtml(session.fieldNotesHtml || '')}</div>
                 <div style="margin-top: 1rem;">
@@ -5021,7 +4968,6 @@
         }).join('')}
       `;
       ensureFieldNotesTabStyles();
-      initializeFieldNotesEditors();
     }
 
     function switchFieldNotesTab(tabIndex) {
@@ -5032,12 +4978,6 @@
       const activeTab = document.querySelector(`.field-notes-tab-content[data-tab="${tabIndex}"]`);
       if (activeButton) activeButton.classList.add('active');
       if (activeTab) activeTab.classList.add('active');
-      if (activeTab) {
-        const sessionId = activeTab.getAttribute('data-session-id');
-        if (sessionId) {
-          updateFieldNotesToolbarState(sessionId);
-        }
-      }
     }
 
     function ensureFieldNotesTabStyles() {
@@ -5079,28 +5019,6 @@
           gap: 0.5rem;
           flex-wrap: wrap;
           margin-bottom: 0.75rem;
-        }
-        .field-notes-toolbar-group {
-          display: flex;
-          gap: 0.35rem;
-          align-items: center;
-          padding: 0.25rem 0.35rem;
-          border: 1px solid var(--gray-200);
-          border-radius: 999px;
-          background: var(--gray-50);
-        }
-        .field-notes-toolbar-btn.active {
-          background: var(--primary-color);
-          border-color: var(--primary-color);
-          color: white;
-        }
-        .field-notes-toolbar-select {
-          border: none;
-          background: transparent;
-          font-size: 0.85rem;
-          color: var(--gray-600);
-          padding: 0.1rem 0.35rem;
-          outline: none;
         }
         .field-notes-editor--large {
           min-height: 220px;
@@ -5207,52 +5125,6 @@
       if (!editor) return;
       editor.focus();
       document.execCommand(command, false, null);
-      updateFieldNotesToolbarState(sessionId);
-    }
-
-    function applyFieldNotesBlockFormat(sessionId, tagName) {
-      const editor = document.getElementById(`sessionFieldNotes_${sessionId}`);
-      if (!editor || !tagName) return;
-      editor.focus();
-      document.execCommand('formatBlock', false, tagName);
-      updateFieldNotesToolbarState(sessionId);
-    }
-
-    function applyFieldNotesLink(sessionId) {
-      const editor = document.getElementById(`sessionFieldNotes_${sessionId}`);
-      if (!editor) return;
-      editor.focus();
-      let url = prompt('Enter a link URL');
-      if (!url) return;
-      if (!/^https?:\/\//i.test(url)) {
-        url = `https://${url}`;
-      }
-      document.execCommand('createLink', false, url);
-      updateFieldNotesToolbarState(sessionId);
-    }
-
-    function updateFieldNotesToolbarState(sessionId) {
-      const toolbar = document.querySelector(`.field-notes-toolbar[data-session-id="${sessionId}"]`);
-      if (!toolbar) return;
-      const buttons = toolbar.querySelectorAll('[data-command]');
-      buttons.forEach(btn => {
-        const command = btn.getAttribute('data-command');
-        if (!command) return;
-        const isActive = document.queryCommandState(command);
-        btn.classList.toggle('active', isActive);
-      });
-    }
-
-    function initializeFieldNotesEditors() {
-      document.querySelectorAll('.field-notes-editor').forEach(editor => {
-        if (editor.dataset.toolbarBound === 'true') return;
-        const sessionId = editor.id.replace('sessionFieldNotes_', '');
-        const update = () => updateFieldNotesToolbarState(sessionId);
-        editor.addEventListener('keyup', update);
-        editor.addEventListener('mouseup', update);
-        editor.addEventListener('focus', update);
-        editor.dataset.toolbarBound = 'true';
-      });
     }
 
     function clearFieldNotes(sessionId) {
@@ -6534,17 +6406,6 @@
                   Export
                 </button>
               </div>
-
-              <div style="padding: 1rem; background: var(--gray-50); border-radius: var(--border-radius); display: flex; justify-content: space-between; align-items: center;">
-                <div>
-                  <div style="font-weight: 500;">Links and Artifacts Export</div>
-                  <div style="font-size: 0.8rem; color: var(--gray-500);">Protocol links, session recordings, and field notes</div>
-                </div>
-                <button class="btn btn-primary" onclick="exportLinksAndArtifacts()">
-                  <span class="material-icons">download</span>
-                  Export
-                </button>
-              </div>
             </div>
           </div>
         </div>
@@ -6586,16 +6447,6 @@
         .withSuccessHandler(downloadFileFromResult)
         .withFailureHandler(handleError)
         .exportSummaryReport(sessionToken, {
-          site: currentSiteFilter,
-          rolloutId: currentRolloutFilter
-        });
-    }
-
-    function exportLinksAndArtifacts() {
-      google.script.run
-        .withSuccessHandler(downloadFileFromResult)
-        .withFailureHandler(handleError)
-        .exportLinksAndArtifacts(sessionToken, {
           site: currentSiteFilter,
           rolloutId: currentRolloutFilter
         });
